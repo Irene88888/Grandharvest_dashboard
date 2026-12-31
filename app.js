@@ -335,13 +335,14 @@ const repOf = (p, reps) => reps.some((r) => r.name === p.rp_rep) ? p.rp_rep : re
 dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0]), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
   return {rep, sum: versus(cur, old), cust: versusBy(cur, old, 'cust'), prod: versusBy(cur, old, 'prod'), month: buckets(rg.from, rg.to, 'm').map((k) => ({p: k, ...versus(m.get(k) || [], old && (y.get(k) || []))}))}; }});
 const repSet = (v) => dash.setParams({rp_rep: v});
+const toRep = () => { const t = document.getElementById('rp-one'); t.focus({preventScroll: true}); t.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); };
 dates('rp-dates', ...live('rp'));
 listen('#rp-m', 'change', (e) => dash.setParams({rp_m: e.target.value}));
 one('rp-range', 'info', (el, d) => { const r = range(d[0], dash.params(), 'rp'); el.textContent = slash(r.from) + ' 至 ' + slash(r.to); });
 one('rp-n', 'reps', (el, d) => { el.textContent = F.int(d.length - 1); });
 const cellsOf = (r) => [F.int(r.amt), F.pct(r.share), F.int(r.amt_y), [F.dif(r.amt_d), signed('amt_d', r.amt_d)], [F.dpct(r.amt_r), signed('amt_r', r.amt_r)], F.int(r.gp), F.pct(r.gm), [F.pp(r.gm_d), signed('gm_d', r.gm_d)]];
 one('rp-body', 'reps', (el, d) => { const now = dash.data('repOne').data?.rep;
-  el.replaceChildren(...d.map((r, i) => h('tr', {class: !i ? 'tot' : r.name === now ? 'on' : null}, h('td', {}, i ? h('button', {class: 'ln', 'aria-pressed': String(r.name === now), onclick: () => repSet(r.name)}, `${i}. ${r.name}`) : r.name),
+  el.replaceChildren(...d.map((r, i) => h('tr', {class: !i ? 'tot' : r.name === now ? 'on' : null}, h('td', {}, i ? h('button', {class: 'ln', 'aria-pressed': String(r.name === now), onclick: () => { repSet(r.name); setTimeout(toRep); }}, `${i}. ${r.name}`) : r.name),
     ...[...cellsOf(r), F.int(r.custs), F.int(r.docs)].map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c))))); });
 chooser('rp-pick', {single: true, pri: true, options: () => { const d = dash.data('reps'); return d.status === 'ok' ? d.data.slice(1).map((r) => r.name) : []; }, get: () => [dash.data('repOne').data?.rep ?? '—'], label: (s) => s[0] + ' ▾', set: repSet});
 for (const [k, f] of [['amt', F.big], ['gp', F.big]]) { one('ro-' + k, 'repOne', (el, d) => { el.textContent = f(d.sum[k]); }); one(`ro-${k}-d`, 'repOne', (el, d) => delta(el, d.sum[k + '_r'])); }

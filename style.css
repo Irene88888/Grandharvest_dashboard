@@ -125,3 +125,4 @@ body{margin:0}
 .hl{gap:0;font-size:13px}.hl i{width:24px;height:16px}.hl span{margin:0 6px}
 .ln{all:unset;cursor:pointer;color:var(--link)}.ln:hover{text-decoration:underline}.app .ln:focus-visible{outline:2px solid var(--cy)}.t tr.on td{background:var(--soft);font-weight:700}
 .ro-c,.it-c{margin-top:16px}
+#rp-one{scroll-margin-top:12px;outline:0}
