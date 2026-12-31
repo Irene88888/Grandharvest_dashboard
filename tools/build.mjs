@@ -11,7 +11,8 @@ process.on('uncaughtException', () => stop('執行失敗，網站維持上一次
 const {EXCEL_DIR, DASH_PASSWORD} = process.env;
 for (const [k, v] of Object.entries({EXCEL_DIR, DASH_PASSWORD})) if (!v?.trim()) stop(`還沒設定 ${k}`);
 const password = DASH_PASSWORD.normalize('NFKC').trim();
-if (password.length < 12) stop('DASH_PASSWORD 至少要 12 個字。加密檔是公開的，太短的密碼會被猜出來');
+const least = Number(process.env.DASH_MIN_LENGTH) || 12;
+if (password.length < least) stop(`DASH_PASSWORD 至少要 ${least} 個字。加密檔是公開的，太短的密碼會被猜出來`);
 
 /* 1. 取得檔案：資料夾裡有多個時，用最後上傳的那一個 */
 const fromFolder = () => {
