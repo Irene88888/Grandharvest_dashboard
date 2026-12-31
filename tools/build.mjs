@@ -1,6 +1,6 @@
 /* 由 GitHub Actions 執行：讀取 EXCEL_DIR 資料夾裡的 Excel、只留需要的欄位、加密後放進要發布的網站。
    執行紀錄是公開的，所以這裡不印出任何資料內容、檔名或筆數。 */
-import {pbkdf2Sync, randomBytes, createCipheriv} from 'node:crypto';
+import {createHash, pbkdf2Sync, randomBytes, createCipheriv} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -49,6 +49,19 @@ if (!page.includes(mark)) stop('index.html 缺少 dash-data 標記');
 const from = page.indexOf('<div id="dash-root">'), to = page.indexOf('<script src=');
 if (from < 0 || to < from) stop('index.html 的結構不符');
 writeFileSync('_site/page.js', `document.currentScript.insertAdjacentHTML('beforebegin', ${JSON.stringify(page.slice(from, to))});\n`);
-writeFileSync('_site/index.html', (page.slice(0, from) + '<script src="page.js"></script>\n' + page.slice(to)).replace(mark, '<meta name="dash-data" content="data.enc">'));
+/* 瀏覽器會暫存舊檔案。index.html 先向網站查詢目前版本，再載入帶版本號的程式、樣式與資料，三者才不會新舊混用 */
+const hash = (x) => createHash('sha256').update(x).digest('hex').slice(0, 12), css = [...page.matchAll(/<link rel="stylesheet" href="([^"]+)">\n/g)].map((m) => m[1]), js = ['page.js', ...[...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])];
+const version = {code: hash([...css, ...js].map((f) => readFileSync(`_site/${f}`, 'utf8')).join('\0')), data: hash(locked)};
+writeFileSync('_site/version.json', JSON.stringify(version));
+const boot = (css, js) => {
+  const add = (tag, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), o); e.onload = ok; e.onerror = no; (tag === 'link' ? document.head : document.body).append(e); });
+  fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then((r) => r.json()).then(async (v) => {
+    document.querySelector('meta[name=dash-data]').content = 'data.enc?v=' + v.data;
+    await Promise.all(css.map((f) => add('link', {rel: 'stylesheet', href: f + '?v=' + v.code})));
+    await Promise.all(js.map((f) => add('script', {src: f + '?v=' + v.code, async: false})));
+  }).catch(() => { document.body.append('網頁載入失敗，請檢查網路後重新整理。'); });
+};
+const head = page.slice(0, from).replace(/<link rel="stylesheet"[^\n]*\n/g, '');
+writeFileSync('_site/index.html', `${head}<script>(${boot})(${JSON.stringify(css)}, ${JSON.stringify(js)});</script>\n</body>\n</html>\n`);
 writeFileSync('_site/data.enc', locked);
 console.log('完成：資料已加密，準備發布');
