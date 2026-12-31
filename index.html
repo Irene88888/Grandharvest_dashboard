@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- 禁止頁面對外連線：載入的交易資料不會離開瀏覽器 -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<!-- 只允許連到 Google（登入與讀取 Drive），其他對外連線一律禁止 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src https://www.googleapis.com https://accounts.google.com https://apis.google.com; form-action https://accounts.google.com">
 <title>交易動態儀表板</title>
 <link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="style.css">
@@ -130,6 +130,7 @@
 <script src="reader.js"></script>
 <script src="runtime.js"></script>
 <script src="app.js"></script>
+<script src="drive.js"></script>
 <script src="load.js"></script>
 </body>
 </html>

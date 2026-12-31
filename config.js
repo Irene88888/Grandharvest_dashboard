@@ -4,6 +4,13 @@ window.DASH_CONFIG = {
   label: '台幣交易',
   currency: 'TWD',              // 只計算這個交易幣別
 
+  /* Google Drive 自動讀取：三項都填好就會改成登入後讀取；留空則由使用者自行載入檔案 */
+  drive: {
+    fileId: '',                 // 檔案網址裡 /d/ 後面那一段
+    clientId: '',               // Google Cloud 的 OAuth 用戶端 ID
+    apiKey: '',                 // Google Cloud 的 API 金鑰，請限制只能用在這個網站
+  },
+
   /* Excel 欄位名稱：左邊是程式用的代號，右邊改成你的欄位名稱 */
   columns: {
     date: '單據日期', doc: '單據編號', docType: '單據類型名稱', rep: '業務人員姓名', customer: '客戶名稱',

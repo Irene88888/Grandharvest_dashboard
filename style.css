@@ -120,3 +120,4 @@ body{margin:0}
 .load{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px clamp(12px,3vw,32px);background:var(--navy2);color:#fff;font-size:14px}
 .load .dn{color:#ff9aa0!important}
 @media print{.load{display:none}}
+.locked .view,.locked .nav,.locked .sub{display:none!important}

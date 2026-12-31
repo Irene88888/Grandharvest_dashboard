@@ -2,7 +2,7 @@
 
 把銷貨明細 Excel 變成互動式儀表板的純前端網頁。不需要伺服器、資料庫或安裝套件。
 
-**本專案不含任何真實交易資料。** 開啟時顯示的是程式產生的虛構範例；你載入的 Excel 只在自己的瀏覽器裡讀取，頁面設定禁止對外連線，檔案不會上傳。
+**本專案不含任何真實交易資料。** 開啟時顯示的是程式產生的虛構範例；你載入的 Excel 只在自己的瀏覽器裡讀取，不會上傳。頁面設定只允許連到 Google，用來登入與讀取 Drive。
 
 ## 功能
 
@@ -22,6 +22,22 @@
 
 需要 2024 年 6 月之後更新過的 Chrome、Edge、Safari 或 Firefox。
 
+## 自動讀取 Google Drive
+
+在 `config.js` 的 `drive` 填好三項後，網頁會改成先用 Google 帳號登入，再讀取指定檔案的最新內容。程式以登入者自己的權限讀取，所以誰看得到資料由檔案的共用設定決定。權限範圍是 `drive.file`，網頁只能讀到使用者選取的那一個檔案。
+
+1. 把 Drive 檔案的一般存取權設為「限制」，只分享給需要看的人，並允許檢視者下載。
+2. 在 [Google Cloud](https://console.cloud.google.com/) 建立專案，啟用 **Google Drive API** 與 **Google Picker API**。
+3. 設定 OAuth 同意畫面並新增範圍 `drive.file`。同公司 Workspace 帳號選「內部」；其他情況選「外部」，並把發布狀態改為「正式版」。
+4. 建立 OAuth 用戶端 ID，類型選「網頁應用程式」，已授權的 JavaScript 來源填網站網域，例如 `https://帳號.github.io`。
+5. 建立 API 金鑰，網站限制填 `https://帳號.github.io/*` 與 `https://docs.google.com/*`，API 限制選上面兩個 API。
+
+用戶端 ID 和 API 金鑰本來就會出現在網頁裡，不是密碼，靠網域限制保護。**用戶端密鑰（client secret）用不到，請勿放進 repository。**
+
+更新資料時要換掉同一個檔案的內容（在 Drive 用「管理版本」上傳新版），不要另外上傳新檔，否則檔案代號會改變。原生 Google 試算表也能讀，但匯出上限是 10 MB。
+
+直接開啟本機的 `index.html` 無法使用 Google 登入，必須從網站開啟。
+
 ## Excel 需要的欄位
 
 `單據日期`、`單據編號`、`單據類型名稱`、`業務人員姓名`、`客戶名稱`、`產品名稱`、`發貨數量`、`交易單位名稱`、`交易幣別`、`表身本幣金額`、`成本`
@@ -30,7 +46,7 @@
 
 ## 調整設定
 
-都在 `config.js`：標題、計算的幣別、欄位名稱、銷退單的判斷方式，以及品群歸類規則。
+都在 `config.js`：標題、Google Drive 檔案、計算的幣別、欄位名稱、銷退單的判斷方式，以及品群歸類規則。
 
 ## 計算口徑
 
@@ -54,5 +70,6 @@
 | `app.js` | 計算與圖表 |
 | `reader.js` | 讀取 Excel 與 CSV |
 | `sample.js` | 產生虛構範例資料 |
+| `drive.js` | Google 登入與讀取 Drive 檔案 |
 | `runtime.js`、`load.js` | 重繪與載入流程 |
 | `vendor/` | [D3](https://d3js.org) 7.9.0（ISC 授權）、[DM Sans](https://github.com/googlefonts/dm-fonts) 字型（OFL 授權） |
