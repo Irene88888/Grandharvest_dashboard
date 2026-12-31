@@ -198,8 +198,6 @@ body{margin:0}
 .filters .pk>.btn{width:100%;padding-inline:8px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .filters .fld.push:not(.hl){display:grid;grid-template-columns:2fr 1.4fr 1fr}
 .filters .fld.push .btn{padding-inline:4px;min-height:44px}
-/* iPhone 點到小於 16px 的輸入框會自動放大畫面 */
-.app :is(input:is([type=date],[type=search],[type=password]),.dash-select){font-size:16px}
 /* 表格：第一欄固定，左右滑動時仍看得到是哪一項 */
 .tw.tall{max-height:70vh}
 .t th{padding:7px 9px}.t td{padding:7px 9px}
@@ -210,4 +208,8 @@ body{margin:0}
 .tg::before{width:14px}
 .box{padding:12px 10px}
 .note{font-size:12px}
+}
+/* iPhone 點到小於 16px 的輸入框會自動放大畫面，之後不會縮回，所以手機（含橫放）一律 16px；#word 要用 id 才蓋得過上面的設定 */
+@media screen and (max-width:640px),screen and (pointer:coarse) and (max-height:500px){
+.app :is(input:is([type=date],[type=search],[type=number]),.dash-select),.app #word{font-size:16px}
 }
