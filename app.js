@@ -406,8 +406,10 @@ one('ht-body', 'heat', (el, d) => {
 listen('#ht-by', 'change', (e) => dash.setParams({ht_by: e.target.value}));
 
 /* ---------- 換頁 ---------- */
+/* 手機選單會左右滑動，換頁後把目前頁面的按鈕移到看得到的位置 */
+const navShow = () => { if (matchMedia('(max-width:640px)').matches) all('.nav').forEach((n) => { const b = n.querySelector('[aria-current]'); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; }); };
 const go = (id, set) => { const v = all('.view'); if (!v.some((e) => e.id === id)) return; pops.forEach((c) => c()); v.forEach((e) => { e.hidden = e.id !== id; });
-  all('.nav').forEach((n) => { n.hidden = id === 'home'; }); all('.hero').forEach((e) => e.classList.toggle('mini', id !== 'home')); all('.nav button').forEach((b) => { b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (set) { dash.setLink(id); all('.hero').forEach((e) => e.scrollIntoView({block: 'start'})); } };
+  all('.nav').forEach((n) => { n.hidden = id === 'home'; }); all('.hero').forEach((e) => e.classList.toggle('mini', id !== 'home')); all('.nav button').forEach((b) => { b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); navShow(); if (set) { dash.setLink(id); all('.hero').forEach((e) => e.scrollIntoView({block: 'start'})); } };
 listen('[data-go]', 'click', (e) => go(e.currentTarget.dataset.go, true));
 const fromHash = () => { const id = location.hash.slice(1), e = id && document.getElementById(id); go(e?.closest?.('.view')?.id || 'home'); };
 fromHash(); window.addEventListener('hashchange', fromHash);
