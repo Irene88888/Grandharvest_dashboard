@@ -179,7 +179,7 @@ one('ov-top-s', 'overview', (el, d) => { el.textContent = F.pct(best(d)?.share);
 
 /* ---------- 控制項 ---------- */
 /* 日期：起始、截止，加上以今天（台灣時間）為基準的快速按鈕 */
-const dates = (name, get, set) => dash.draw(name, (el) => {
+const dates = (name, get, set, quickDone) => dash.draw(name, (el) => {
   const i = need(el, 'info'); if (!i) return;
   if (el.contains(document.activeElement) && document.activeElement.type === 'date') return;
   const {from: min, to: end} = i[0], now = today(), max = now > end ? now : end, cur = get(i[0]), fit = (d) => d < min ? min : d > max ? max : d;
@@ -192,7 +192,7 @@ const dates = (name, get, set) => dash.draw(name, (el) => {
   const c = clip(cur, i[0]), same = quick.filter(([, a, b]) => { const q = clip({from: a, to: b}, i[0]); return q.from === c.from && q.to === c.to; }).map((q) => q[0]), hit = same.includes(ui.quick[name]) ? ui.quick[name] : same[0];
   const tell = cur.to <= end ? null : cur.from > end ? `這段期間還沒有資料，目前資料只到 ${slash(end)}。` : `資料只到 ${slash(end)}，統計與同期比較都算到這一天。`;
   el.replaceChildren(inp('起始', cur.from, (v) => put(v, cur.to)), inp('截止', cur.to, (v) => put(cur.from, v)),
-    h('span', {class: 'presets'}, ...quick.map(([t, a, b]) => h('button', {type: 'button', 'aria-pressed': String(t === hit), title: a === b ? slash(a) : `${slash(a)} 至 ${slash(b)}`, onclick: () => { ui.quick[name] = t; put(a, b); }}, t))), ...(tell ? [h('span', {class: 'tell', role: 'status'}, tell)] : []));
+    h('span', {class: 'presets'}, ...quick.map(([t, a, b]) => h('button', {type: 'button', 'aria-pressed': String(t === hit), title: a === b ? slash(a) : `${slash(a)} 至 ${slash(b)}`, onclick: () => { ui.quick[name] = t; put(a, b); quickDone?.(); }}, t))), ...(tell ? [h('span', {class: 'tell', role: 'status'}, tell)] : []));
 });
 const live = (k, full) => [(info) => chosen(info, dash.params(), k, full), (from, to) => dash.setParams({[k + '_from']: from, [k + '_to']: to})];
 
@@ -229,7 +229,7 @@ const names = (what) => (s) => s.length ? `${what}：${s.length === 1 ? s[0] : '
 const D = ui.draft, ovGet = (k, dflt) => k in D ? D[k] : dash.params()[k] ?? dflt;
 const pend = () => all('#ov-pending').forEach((e) => { e.hidden = !Object.keys(D).length; });
 const ovSet = (o) => { Object.assign(D, o); pend(); };
-dates('ov-dates', (i) => { const p = {...dash.params(), ...D}; return chosen(i, p, 'ov'); }, (a, b) => ovSet({ov_from: a, ov_to: b}));
+dates('ov-dates', (i) => { const p = {...dash.params(), ...D}; return chosen(i, p, 'ov'); }, (a, b) => ovSet({ov_from: a, ov_to: b}), () => apply()); /* 快速按鈕直接套用，其他條件按查詢 */
 chooser('ov-measures', {pri: true, label: (s) => `量值選擇（${s.length || MDEF.length}/${MEAS.length} 項）`, options: () => MEAS.map((m) => [m[0], m[1] + (m[2] === '實績' ? '' : ' ' + mlab(m[2]))]), get: () => { const v = arr(ovGet('ov_meas')); return v.length ? v : MDEF; }, set: (v) => ovSet({ov_meas: v})});
 for (const [n, dim, t] of [['ov-cats', 'cat', '品群'], ['ov-custs', 'cust', '客戶'], ['ov-reps', 'rep', '業務']])
   chooser(n, {pri: true, label: names(t), options: () => optList(dim), get: () => arr(ovGet('ov_' + dim)), set: (v) => ovSet({['ov_' + dim]: v})});
