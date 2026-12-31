@@ -1,3 +1,4 @@
+const PAL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
 /* ---------- 共用工具 ---------- */
 const DAY = 864e5;
 const ms = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -312,8 +313,8 @@ one('is-unit', 'itemSum', (el, d) => { el.textContent = d[0].unit; });
 one('is-gm', 'itemSum', (el, d) => { el.textContent = F.pct(d[0].gm); });
 one('is-gm-d', 'itemSum', (el, d) => delta(el, d[0].gm_d, F.pp));
 one('is-custs', 'itemSum', (el, d) => { el.textContent = F.int(d[0].custs); });
-one('it-bar', 'itemMonth', (el, d) => chart(el, {type: 'bar', xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '銷售額', color: dash.colors[0], vals: d.map((r) => r.amt)}], fmt: F.int, axis: AX.amt, label: '每月銷售額長條圖'}));
-one('it-line', 'itemMonth', (el, d) => chart(el, {xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '平均單價', color: dash.colors[0], vals: d.map((r) => r.price)}, {name: '平均成本', color: dash.colors[1], vals: d.map((r) => r.ucost)}], fmt: F.one, axis: AX.price, label: '每月平均單價與平均成本折線圖'}));
+one('it-bar', 'itemMonth', (el, d) => chart(el, {type: 'bar', xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '銷售額', color: PAL[0], vals: d.map((r) => r.amt)}], fmt: F.int, axis: AX.amt, label: '每月銷售額長條圖'}));
+one('it-line', 'itemMonth', (el, d) => chart(el, {xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '平均單價', color: PAL[0], vals: d.map((r) => r.price)}, {name: '平均成本', color: PAL[1], vals: d.map((r) => r.ucost)}], fmt: F.one, axis: AX.price, label: '每月平均單價與平均成本折線圖'}));
 const table = (el, rows, key, cells) => el.replaceChildren(...(rows.length ? rows.map((r) => h('tr', {'data-key': r[key]}, ...cells(r).map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c)))) : [h('tr', {}, h('td', {colspan: 12, class: 'msg'}, '這個條件下沒有交易'))]));
 one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int(r.amt), F.pct(r.share), F.one(r.q), F.one(r.price), F.int(r.gp), F.pct(r.gm), slash(r.last)]));
 
@@ -360,7 +361,7 @@ listen('#tr-m', 'change', (e) => dash.setParams({tr_m: e.target.value}));
 for (const [n, dim, t] of [['tr-cats', 'cat', '品群'], ['tr-custs', 'cust', '客戶'], ['tr-reps', 'rep', '業務']])
   chooser(n, {pri: true, label: names(t), options: () => optList(dim), get: () => arr(dash.params()['tr_' + dim]), set: (v) => dash.setParams({['tr_' + dim]: v})});
 one('tr-line', 'trend', (el, d) => { const p = dash.params(), m = p.tr_m || 'amt'; chart(el, {xs: d.map((r) => r.p), xf: pname(p.tr_gran || 'm'), fmt: VF[m], axis: AX[m], label: `${NAME[m]}本期與前年同期折線圖`,
-  series: [{name: '前年同期', color: 'var(--cds-chart-muted,#999)', dash: '5 4', vals: d.map((r) => r[m + '_y'])}, {name: '本期' + NAME[m], color: dash.colors[0], vals: d.map((r) => r[m])}]}); });
+  series: [{name: '前年同期', color: 'var(--cds-chart-muted,#999)', dash: '5 4', vals: d.map((r) => r[m + '_y'])}, {name: '本期' + NAME[m], color: PAL[0], vals: d.map((r) => r[m])}]}); });
 one('tr-body', 'trend', (el, d) => { const f = pname(dash.params().tr_gran || 'm'); table(el, d, 'p', (r) => [f(r.p, true), F.int(r.amt), F.int(r.amt_y), [F.dif(r.amt_d), signed('amt_d', r.amt_d)], [F.dpct(r.amt_r), signed('amt_r', r.amt_r)], F.int(r.gp), F.pct(r.gm), F.pct(r.gm_y)]); });
 
 /* ---------- 05 時序單品 ---------- */
@@ -373,7 +374,7 @@ chooser('ti-pick', {pri: true, max: 4, label: (s) => s.length ? `已選 ${s.leng
 dates('ti-dates', ...live('ti', true));
 listen('#ti-gran', 'change', (e) => dash.setParams({ti_gran: e.target.value}));
 listen('#ti-m', 'change', (e) => dash.setParams({ti_m: e.target.value}));
-one('ti-line', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', g = [...groupBy(d, 'prod')]; chart(el, {xs: g[0] ? g[0][1].map((r) => r.p) : [], xf: pname(p.ti_gran || 'm'), fmt: VF[m], axis: AX[m], label: `商品${NAME[m]}折線圖`, series: g.map(([n, l], i) => ({name: n + (m === 'q' || m === 'price' ? `（${l[0].unit}）` : ''), color: dash.colors[i], vals: l.map((r) => r[m])}))}); });
+one('ti-line', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', g = [...groupBy(d, 'prod')]; chart(el, {xs: g[0] ? g[0][1].map((r) => r.p) : [], xf: pname(p.ti_gran || 'm'), fmt: VF[m], axis: AX[m], label: `商品${NAME[m]}折線圖`, series: g.map(([n, l], i) => ({name: n + (m === 'q' || m === 'price' ? `（${l[0].unit}）` : ''), color: PAL[i], vals: l.map((r) => r[m])}))}); });
 one('ti-head', 'trendItem', (el, d) => el.replaceChildren(h('tr', {}, h('th', {}, '期間'), ...[...groupBy(d, 'prod').keys()].map((n) => h('th', {}, n)))));
 one('ti-body', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', f = pname(p.ti_gran || 'm'), g = [...groupBy(d, 'prod').values()]; el.replaceChildren(...(g[0] || []).map((r, i) => h('tr', {}, h('td', {}, f(r.p, true)), ...g.map((l) => h('td', {}, VF[m](l[i][m])))))); });
 
@@ -389,7 +390,7 @@ listen('#ht-dim', 'change', (e) => dash.setParams({ht_dim: e.target.value}));
 listen('#ht-m', 'change', (e) => dash.setParams({ht_m: e.target.value}));
 one('ht-head', 'heat', (el, d) => el.replaceChildren(h('tr', {}, h('th', {'data-field': 'name'}, '項目'), h('th', {'data-field': 'total'}, '全期間'), ...htMonths(d).map((k) => h('th', {'data-field': k}, k.slice(2).replace('-', '/'))))));
 one('ht-body', 'heat', (el, d) => { const gm = dash.params().ht_m === 'gm', f = gm ? F.pct : F.int, ks = htMonths(d), hi = gm ? .5 : Math.max(1, ...d.flatMap((r) => ks.map((k) => r[k] || 0)));
-  el.replaceChildren(...d.map((r) => h('tr', {'data-key': r.name}, h('td', {}, r.name), h('td', {}, f(r.total)), ...ks.map((k) => { const v = r[k], t = h('td', {}, bad(v) ? '' : f(v)); if (!bad(v) && v) t.style.background = `color-mix(in srgb, ${v < 0 ? 'var(--color-bad)' : '#257de0'} ${Math.round(6 + 49 * Math.sqrt(Math.min(1, Math.abs(v) / hi)))}%, transparent)`; return t; })))); });
+  el.replaceChildren(...d.map((r) => h('tr', {'data-key': r.name}, h('td', {}, r.name), h('td', {}, f(r.total)), ...ks.map((k) => { const v = r[k], t = h('td', {}, bad(v) ? '' : f(v)); if (!bad(v) && v) t.style.background = `color-mix(in srgb, ${v < 0 ? 'var(--color-bad)' : 'var(--heat)'} ${Math.round(6 + 49 * Math.sqrt(Math.min(1, Math.abs(v) / hi)))}%, transparent)`; return t; })))); });
 
 /* ---------- 換頁 ---------- */
 const go = (id, set) => { const v = all('.view'); if (!v.some((e) => e.id === id)) return; pops.forEach((c) => c()); v.forEach((e) => { e.hidden = e.id !== id; });

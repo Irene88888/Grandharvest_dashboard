@@ -50,9 +50,10 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `config.js` | 設定 |
-| `index.html`、`style.css` | 版面與樣式 |
+| `index.html`、`style.css`、`font.css` | 版面與樣式，色票在 `style.css` 最上方 |
+| `logo.png` | 公司標誌，要更換時用同名檔案取代 |
 | `app.js` | 計算與圖表 |
 | `reader.js` | 讀取 Excel 與 CSV |
 | `sample.js` | 產生虛構範例資料 |
 | `runtime.js`、`load.js` | 重繪與載入流程 |
-| `vendor/` | [D3](https://d3js.org) 7.9.0（ISC 授權） |
+| `vendor/` | [D3](https://d3js.org) 7.9.0（ISC 授權）、[DM Sans](https://github.com/googlefonts/dm-fonts) 字型（OFL 授權） |

@@ -6,28 +6,34 @@
 <!-- 禁止頁面對外連線：載入的交易資料不會離開瀏覽器 -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
 <title>一站式動態儀表板</title>
+<link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="dash-root">
 <div class="app">
-<header class="hero"><h1 class="ttl" id="ttl">一站式動態儀表板</h1><div class="bar"></div>
+<header class="hero"><svg class="sea" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><path id="fa" d="M0 9C8 0 24-1 34 7l9-7c-2 6-2 12 0 18l-9-6C24 20 8 19 0 9z"/></defs><use href="#fa" transform="translate(60 50) scale(1.5)"/><use href="#fa" transform="translate(150 96) scale(1)"/><use href="#fa" transform="translate(40 140) scale(0.9)"/><use href="#fa" transform="translate(210 40) scale(0.7)"/><use href="#fa" transform="translate(980 40) scale(1.7)"/><use href="#fa" transform="translate(1080 96) scale(1.1)"/><use href="#fa" transform="translate(930 120) scale(0.9)"/><use href="#fa" transform="translate(1120 160) scale(1.4)"/><use href="#fa" transform="translate(1010 180) scale(0.7)"/></svg><img class="logo" alt="Tri Ocean 廣宏水產" src="logo.png"><p class="eye">從捕撈到餐桌，數據一目了然</p><h1 class="ttl" id="ttl">一站式動態儀表板</h1>
 <p class="sub"><span id="lbl">台幣交易</span>，資料期間 <span data-draw="span-from">—</span> 至 <span data-draw="span-to">—</span>，共 <span data-draw="span-n">—</span> 筆明細</p></header>
 <div class="load"><button class="btn go" id="pick">載入 Excel</button><input type="file" id="file" accept=".xlsx,.csv" aria-label="選擇交易明細檔案" hidden><button class="btn" id="to-sample" hidden>改看範例資料</button><span id="load-msg" role="status"></span></div>
 <nav class="nav" aria-label="分析頁面" hidden>
 <button data-go="home">回首頁</button><button data-go="overview">基礎分析(總覽)</button><button data-go="item">基礎分析(單品)</button><button data-go="profit">單客戶單品利益計算表</button><button data-go="trend">時序列分析(總覽)</button><button data-go="trend-item">時序列分析(單品)</button><button data-go="heat">月份熱度表</button></nav>
 
 <section class="view" id="home">
+<div class="band sea">
 <h2 class="sec">基礎分析</h2>
 <div class="cards">
-<button class="card" data-go="overview"><span class="no">01</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 17v-5h3v5zM12 17V9h3v8zM17 17V6h3v11z"/></svg></span><b>基礎分析(總覽)</b><small>整體銷售概況</small><span class="enter">進入</span></button>
-<button class="card" data-go="item"><span class="no">02</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg></span><b>基礎分析(單品)</b><small>單一商品表現</small><span class="enter">進入</span></button>
-<button class="card" data-go="profit"><span class="no">03</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20H5zM8 5h8v4H8zM8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></span><b>單客戶單品利益計算表</b><small>售價與利益試算</small><span class="enter">進入</span></button>
+<button class="card" data-go="overview"><span class="no">1</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 6v34h34"/><path class="c" d="M14 33V23h5v10M23 33V16h5v17M32 33v-8h5v8"/><path d="M13 13c3-4 9-4 12 0l4-3v6l-4-3c-3 4-9 4-12 0z"/></svg></span><b>基礎分析(總覽)</b><small>整體銷售概況</small><span class="enter">進入</span></button>
+<button class="card deep" data-go="item"><span class="no">2</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="21" r="14"/><path d="M31 31l10 10"/><path class="c" d="M12 21c4-5 10-5 14 0l4-3v6l-4-3c-4 5-10 5-14 0z"/><circle class="f" cx="16.5" cy="20.4" r="1.2"/></svg></span><b>基礎分析(單品)</b><small>單一商品表現</small><span class="enter">進入</span></button>
+<button class="card" data-go="profit"><span class="no">3</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 5h22v36H10zM15 10h12v6H15z"/><path d="M15 22h.01M21 22h.01M27 22h.01M15 28h.01M21 28h.01M15 34h.01M21 34h.01"/><circle class="c" cx="34" cy="33" r="8.5"/><path class="c" d="M34 28.500v9M31 31h6M31 35h6"/></svg></span><b>單客戶單品利益計算表</b><small>售價與利益試算</small><span class="enter">進入</span></button>
 </div>
+</div>
+<div class="band sand"><svg class="fish" viewBox="0 0 420 260" aria-hidden="true"><defs><path id="fb" d="M0 9C8 0 24-1 34 7l9-7c-2 6-2 12 0 18l-9-6C24 20 8 19 0 9z"/></defs><use href="#fb" transform="translate(330 14) scale(1.6)"/><use href="#fb" transform="translate(250 50) scale(1.1)"/><use href="#fb" transform="translate(340 80) scale(1.2)"/><use href="#fb" transform="translate(180 20) scale(0.7)"/><use href="#fb" transform="translate(280 120) scale(1.6)"/><use href="#fb" transform="translate(200 100) scale(0.9)"/><use href="#fb" transform="translate(360 150) scale(0.9)"/><use href="#fb" transform="translate(230 180) scale(1)"/><use href="#fb" transform="translate(130 70) scale(0.6)"/></svg>
 <h2 class="sec">時序模組</h2>
 <div class="cards">
-<button class="card" data-go="trend"><span class="no">04</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></span><b>時序列分析(總覽)</b><small>日、週、月走勢與前年比較</small><span class="enter">進入</span></button>
-<button class="card" data-go="trend-item"><span class="no">05</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 5-7"/></svg></span><b>時序列分析(單品)</b><small>多商品走勢對照</small><span class="enter">進入</span></button>
-<button class="card" data-go="heat"><span class="no">06</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M8 2v5M16 2v5M7 14h3M14 14h3M7 18h3"/></svg></span><b>月份熱度表</b><small>各品群、客戶逐月消長</small><span class="enter">進入</span></button>
+<button class="card" data-go="trend"><span class="no">4</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="20" r="14"/><path d="M24 11v9l6 4"/><path class="c" d="M4 39c4-4 7-4 10 0s6 4 10 0 6-4 10 0 6 4 10 0M10 45c3-2 5-2 7 0"/></svg></span><b>時序列分析(總覽)</b><small>日、週、月走勢與前年比較</small><span class="enter">進入</span></button>
+<button class="card deep" data-go="trend-item"><span class="no">5</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 6v34h34"/><path d="M12 32l8-9 7 5 12-15"/><path class="c" d="M12 20l8-7 8 7 11 6"/><circle class="f" cx="20" cy="13" r="2.200"/><circle class="f" cx="28" cy="20" r="2.200"/></svg></span><b>時序列分析(單品)</b><small>多商品走勢對照</small><span class="enter">進入</span></button>
+<button class="card" data-go="heat"><span class="no">6</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 10h34v31H7zM7 18h34M15 5v9M33 5v9"/><path class="f" d="M12 23h6v6h-6zM30 23h6v6h-6zM21 32h6v6h-6z"/><path class="c" d="M21 23h6v6h-6zM12 32h6v6h-6zM30 32h6v6h-6z"/></svg></span><b>月份熱度表</b><small>各品群、客戶逐月消長</small><span class="enter">進入</span></button>
+</div>
 </div>
 </section>
 
@@ -116,6 +122,7 @@
 <div class="tw tall"><table class="t" id="ht-table" ><thead data-draw="ht-head"></thead><tbody data-draw="ht-body"></tbody></table></div>
 <p class="note">顏色越深，數值越高；紅色為負值。最後一個月只計到資料截止日。</p>
 </section>
+</div>
 </div>
 <script src="vendor/d3.min.js"></script>
 <script src="config.js"></script>
