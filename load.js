@@ -1,4 +1,4 @@
-/* 載入資料：設定了 Google Drive 就登入讀取，否則手動選檔或顯示範例 */
+/* 載入資料：後台發布的網站用密碼開啟，否則手動選檔或顯示範例 */
 {
   const C = window.DASH_CONFIG, $ = (id) => document.getElementById(id), say = (t, bad) => { $('load-msg').textContent = t; $('load-msg').classList.toggle('dn', !!bad); };
   document.title = C.title; $('ttl').textContent = C.title; $('lbl').textContent = C.label;
@@ -22,39 +22,36 @@
     sample();
   };
 
-  const fromDrive = () => {
-    const D = window.makeDrive(C.drive), app = document.querySelector('.app'), btn = $('pick'); let seen = null, busy = false, next = 'login';
-    const label = {login: '用 Google 帳號登入', pick: '選取檔案', load: '重新讀取', fresh: '載入新資料'};
-    const step = (s) => { next = s; btn.textContent = label[s]; };
-    const lock = (on) => app.classList.toggle('locked', on);
-    const read = async () => {
-      say('讀取 Google Drive 的檔案中…');
-      const m = await D.info(); await show(await D.download(m)); seen = m.modifiedTime; lock(false); step('load');
-      say(`資料來自 ${m.name}，檔案更新於 ${new Date(seen).toLocaleString('zh-TW', {dateStyle: 'medium', timeStyle: 'short'})}。`);
+  /* 後台發布的加密資料：用密碼在瀏覽器裡解開 */
+  const published = (url) => {
+    const KEY = 'dash-key', app = document.querySelector('.app'), store = (s, v) => { try { return v === undefined ? s.getItem(KEY) : v ? s.setItem(KEY, v) : s.removeItem(KEY); } catch { return null; } };
+    let file = null;
+    const unlock = async (word) => {
+      if (!file) { const r = await fetch(url, {cache: 'no-cache'}).catch(() => null); if (!r?.ok) throw new Error('資料下載失敗，請重新整理再試一次'); file = new Uint8Array(await r.arrayBuffer()); }
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(word.normalize('NFKC').trim()), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: file.slice(0, 16), iterations: 1e6}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+      let raw; try { raw = await crypto.subtle.decrypt({name: 'AES-GCM', iv: file.slice(16, 28)}, key, file.slice(28)); } catch { throw Object.assign(new Error('密碼不正確'), {wrong: true}); }
+      return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
     };
-    const run = async (job) => {
-      if (busy) return; busy = true; btn.disabled = true;
-      try { await job(); }
-      catch (e) { step(e.code === 'pick' ? 'pick' : D.signedIn() ? 'load' : 'login'); say(e.message || '檔案讀取失敗', e.code !== 'pick'); }
-      finally { busy = false; btn.disabled = false; }
+    const enter = async (word, remember) => {
+      $('unlock').disabled = true; say('開啟中…');
+      try {
+        const d = await unlock(word); await show(new File([d.csv], 'data.csv'));
+        store(sessionStorage, word); if (remember) store(localStorage, word);
+        app.classList.remove('locked'); $('gate').hidden = true;
+        say(`資料更新於 ${new Date(d.updated).toLocaleString('zh-TW', {dateStyle: 'medium', timeStyle: 'short', hour12: false})}，重新整理可取得最新資料。`);
+      } catch (e) {
+        if (e.wrong) { store(sessionStorage, ''); store(localStorage, ''); }
+        $('gate').hidden = false; say(e.message || '資料讀取失敗', true);
+      } finally { $('unlock').disabled = false; }
     };
-    const first = async () => { try { await read(); } catch (e) { if (e.code !== 'pick') throw e; say('第一次使用，請在視窗裡點選檔案。'); await D.pick(); await read(); } };
-    btn.onclick = () => run(async () => {
-      if (!D.signedIn()) { say('請在 Google 視窗完成登入…'); await D.signIn(); }
-      await (next === 'pick' ? D.pick().then(read) : first());
-    });
+    app.classList.add('locked'); $('pick').hidden = true; $('gate').hidden = false; say('');
+    $('gate').onsubmit = (e) => { e.preventDefault(); if ($('word').value.trim()) enter($('word').value, $('keep').checked); };
     addEventListener('drop', (e) => e.preventDefault());
-    /* 檔案有新版本時提示，不自動換掉正在看的畫面 */
-    const check = async () => {
-      if (busy || !seen || document.hidden || !D.signedIn()) return;
-      try { if ((await D.info()).modifiedTime !== seen && !busy) { step('fresh'); say('Google Drive 上的檔案有更新。'); } } catch { /* 下次再檢查 */ }
-    };
-    setInterval(check, 3e5); document.addEventListener('visibilitychange', check);
-    lock(true); step('login'); btn.disabled = true; say('準備 Google 登入…');
-    const ready = D.prepare().then(() => true, (e) => { say(e.message, true); return false; });
-    if (D.signedIn()) run(first);
-    else ready.then((ok) => { if (ok) { btn.disabled = false; say('登入後會自動讀取最新資料，只有被分享檔案的人看得到。'); } });
+    const saved = window.linkKey || store(sessionStorage) || store(localStorage);
+    if (saved) { $('gate').hidden = true; enter(saved, false); }
   };
 
-  C.drive.clientId && C.drive.fileId ? fromDrive() : manual();
+  const url = document.querySelector('meta[name=dash-data]').content;
+  url ? published(url) : manual();
 }

@@ -1,4 +1,6 @@
 /* 小型執行環境：資料、計算、篩選參數與重繪 */
+/* 連結可以直接帶密碼（網址#key=密碼）；先取出並從網址列移除 */
+if (location.hash.startsWith('#key=')) { try { window.linkKey = decodeURIComponent(location.hash.slice(5)); } catch { /* 格式不對就改用手動輸入 */ } history.replaceState(null, '', location.pathname + location.search); }
 (() => {
   const calcs = {}, cache = {}, draws = {}, mounted = new Map(), widths = new WeakMap();
   let rows = null, params = {};
