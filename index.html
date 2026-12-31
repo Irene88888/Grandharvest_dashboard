@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 只允許讀取本網站的檔案：資料不會傳到其他地方 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="dash-data" content="">
+<title>交易動態儀表板</title>
+<meta property="og:title" content="交易動態儀表板">
+<meta property="og:type" content="website">
+<meta property="og:description" content="">
+</head>
+<body>
+<script>((css, js) => {
+  const add = (tag, o) => new Promise((ok, no) => { const e = Object.assign(document.createElement(tag), o); e.onload = ok; e.onerror = no; (tag === 'link' ? document.head : document.body).append(e); });
+  fetch('version.json?t=' + Date.now(), {cache: 'no-store'}).then((r) => r.json()).then(async (v) => {
+    document.querySelector('meta[name=dash-data]').content = 'data.enc?v=' + v.data;
+    await Promise.all(css.map((f) => add('link', {rel: 'stylesheet', href: f + '?v=' + v.code})));
+    await Promise.all(js.map((f) => add('script', {src: f + '?v=' + v.code, async: false})));
+  }).catch(() => { document.body.append('網頁載入失敗，請檢查網路後重新整理。'); });
+})(["font.css","style.css"], ["page.js","vendor/d3.min.js","config.js","sample.js","reader.js","runtime.js","app.js","load.js"]);</script>
+</body>
+</html>
