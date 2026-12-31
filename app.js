@@ -124,7 +124,7 @@ const MEAS = [
   ['ret', '銷退金額', '實績', 'int'], ['free', '零元出貨成本', '實績', 'int']];
 const MDEF = ['amt', 'amt_pd', 'amt_yd', 'share', 'gp', 'gp_yd', 'gm', 'gm_yd', 'q_kg', 'q_tail'];
 const DIMN = {cat: '品群', cust: '客戶', rep: '業務'};
-const ui = {open: new Set(), sort: null, dir: -1, draft: {}, mode: {}};
+const ui = {open: new Set(), sort: null, dir: -1, draft: {}};
 const cols = () => { const s = dash.params().ov_meas; const l = arr(s).length ? s : MDEF; return MEAS.filter((m) => l.includes(m[0])); };
 const signed = (k, v) => /_(pd|yd|yp|d|r)$/.test(k) && !bad(v) && v ? (v > 0 ? 'up' : 'dn') : null;
 const sortBy = (k) => { if (ui.sort === k) { if (ui.dir > 0 && k !== 'name') { ui.sort = null; ui.dir = -1; } else ui.dir = -ui.dir; } else { ui.sort = k; ui.dir = k === 'name' ? 1 : -1; } dash.draw('ov-head'); dash.draw('ov-body'); };
@@ -168,24 +168,20 @@ one('ov-top', 'overview', (el, d) => { el.textContent = best(d)?.name.replace(/^
 one('ov-top-s', 'overview', (el, d) => { el.textContent = F.pct(best(d)?.share); });
 
 /* ---------- 控制項 ---------- */
-/* 日期：日曆或月份選單，加上常用期間 */
-const dates = (name, get, set, full) => dash.draw(name, (el) => {
+/* 日期：起始、截止，加上以資料最新日期為基準的快速按鈕 */
+const dates = (name, get, set) => dash.draw(name, (el) => {
   const i = need(el, 'info'); if (!i) return;
   if (el.contains(document.activeElement) && document.activeElement.type === 'date') return;
-  const {from: min, to: max} = i[0], cur = get(i[0]), mode = ui.mode[name] || 'd';
-  const redraw = () => { el.replaceChildren(); dash.draw(name); };
-  const put = (from, to) => { from = from < min ? min : from; to = to > max ? max : to; if (from > to) [from, to] = [to, from]; set(from, to); redraw(); };
-  const months = []; for (let m = min.slice(0, 7); m <= max.slice(0, 7); m = addD(m + '-28', 5).slice(0, 7)) months.push(m);
-  const end = (m) => addD(addD(m + '-28', 5).slice(0, 7) + '-01', -1);
+  const {from: min, to: max} = i[0], cur = get(i[0]), fit = (d) => d < min ? min : d > max ? max : d;
+  const put = (from, to) => { from = fit(from); to = fit(to); if (from > to) [from, to] = [to, from]; set(from, to); el.replaceChildren(); dash.draw(name); };
   const inp = (lab, v, fn) => {
-    if (mode === 'm') { const s = h('select', {class: 'dash-select', 'aria-label': lab, onchange: () => fn(s.value)}, ...months.map((m) => new Option(m.replace('-', '/'), m))); s.value = v.slice(0, 7); return s; }
     const e = h('input', {type: 'date', 'aria-label': lab, min, max, value: v, onchange: () => { if (e.value && e.validity.valid) { const x = e.value; e.blur(); fn(x); } }, onblur: () => { if (!e.value || !e.validity.valid) e.value = v; }});
-    return e;
+    return h('label', {class: 'fld'}, lab, e);
   };
-  const md = h('select', {class: 'dash-select', 'aria-label': '日期單位', onchange: () => { ui.mode[name] = md.value; redraw(); }}, new Option('日', 'd'), new Option('月', 'm')); md.value = mode;
-  const y = max.slice(0, 4), pre = [['近 7 天', addD(max, -6), max], ['近 30 天', addD(max, -29), max], ['本月', max.slice(0, 7) + '-01', max], ['今年', y + '-01-01', max], ['去年', (y - 1) + '-01-01', (y - 1) + '-12-31'], ['全部', min, max]];
-  el.replaceChildren(md, '起始', inp('起始日', cur.from, (v) => put(mode === 'm' ? v + '-01' : v, cur.to)), '結束', inp('結束日', cur.to, (v) => put(cur.from, mode === 'm' ? end(v) : v)),
-    h('span', {class: 'presets'}, ...pre.map(([t, a, b]) => h('button', {type: 'button', onclick: () => put(a, b)}, t))));
+  const quick = [['當日', max, max], ['前日', addD(max, -1), addD(max, -1)], ['當周', bucket(max, 'w'), max], ['當月', max.slice(0, 7) + '-01', max], ['當年', max.slice(0, 4) + '-01-01', max]].map(([t, a, b]) => [t, fit(a), fit(b)]);
+  const hit = quick.find(([, a, b]) => a === cur.from && b === cur.to)?.[0];
+  el.replaceChildren(inp('起始', cur.from, (v) => put(v, cur.to)), inp('截止', cur.to, (v) => put(cur.from, v)),
+    h('span', {class: 'presets'}, ...quick.map(([t, a, b]) => h('button', {type: 'button', 'aria-pressed': String(t === hit), title: a === b ? slash(a) : `${slash(a)} 至 ${slash(b)}`, onclick: () => put(a, b)}, t))));
 });
 const live = (k, full) => [(info) => range(info, dash.params(), k, full), (from, to) => dash.setParams({[k + '_from']: from, [k + '_to']: to})];
 
