@@ -53,7 +53,7 @@ const day = (v) => { const m = String(v ?? '').match(/(\d{4})\D(\d{1,2})\D(\d{1,
 dash.calc('tx', {inputs: ['trade'],
   fn: (trade) => trade.filter((r) => r[COL.currency] === CFG.currency && day(r[COL.date])).map((r) => ({
     d: day(r[COL.date]), doc: r[COL.doc], ret: CFG.returnPattern.test(r[COL.docType] || ''), rep: r[COL.rep] || '未填', cust: r[COL.customer] || '未填',
-    prod: r[COL.product] || '未填', cat: catOf(r[COL.product] || ''), unit: r[COL.unit] || '', q: num(r[COL.qty]), amt: num(r[COL.amount]), cost: num(r[COL.cost])}))});
+    prod: r[COL.product] || '未填', cat: catOf(r[COL.product] || ''), amt: num(r[COL.amount]), cost: num(r[COL.cost])}))});
 
 dash.calc('info', {inputs: ['tx'], title: '資料範圍', description: '台幣明細的起訖日與筆數。',
   fn: (tx) => { let from = '9999', to = ''; for (const r of tx) { if (r.d < from) from = r.d; if (r.d > to) to = r.d; } return [{from, to, n: tx.length}]; }});
@@ -84,25 +84,23 @@ const picker = (p, k) => { const c = arr(p[k + '_cat']), u = arr(p[k + '_cust'])
 
 /* 一組明細的所有量值 */
 const measure = (rows, days) => {
-  const o = {amt: 0, cost: 0, q_kg: 0, q_tail: 0, q_pack: 0, q_oth: 0, ret: 0, free: 0}; let pa = 0, pq = 0;
+  const o = {amt: 0, cost: 0, ret: 0, free: 0};
   const docs = new Set(), custs = new Set(), prods = new Set();
   for (const r of rows) {
     o.amt += r.amt; o.cost += r.cost;
-    o[r.unit === '公斤' ? 'q_kg' : r.unit === '尾' ? 'q_tail' : r.unit === '包' ? 'q_pack' : 'q_oth'] += r.q;
     if (r.ret) o.ret += r.amt; if (!r.amt) o.free += r.cost;
-    if (r.unit === '公斤' && r.amt) { pa += r.amt; pq += r.q; }
     docs.add(r.doc); custs.add(r.cust); prods.add(r.prod);
   }
   o.gp = o.amt - o.cost; o.docs = docs.size;
   for (const k in o) o[k] /= days;
-  o.gm = o.amt ? o.gp / o.amt : null; o.price = pq ? pa / pq : null; o.custs = custs.size; o.prods = prods.size;
+  o.gm = o.amt ? o.gp / o.amt : null; o.custs = custs.size; o.prods = prods.size;
   return o;
 };
 const groupBy = (rows, k) => { const m = new Map(); for (const r of rows) { const g = m.get(r[k]); g ? g.push(r) : m.set(r[k], [r]); } return m; };
 
 /* ---------- 01 總覽 ---------- */
 const CHILD = {cat: 'prod', cust: 'prod', rep: 'cust'};
-dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', description: '查詢期間各項目的銷售額、毛利與銷量，並與前期、前一年同日期比較。',
+dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', description: '查詢期間各項目的銷售額、毛利，並與前期、前一年同日期比較。',
   fn: (tx, info) => {
     const p = dash.params(), {from, to} = range(info[0], p, 'ov'), dim = p.ov_dim || 'cat', kid = CHILD[dim], ok = picker(p, 'ov');
     const len = (ms(to) - ms(from)) / DAY + 1, days = p.ov_basis === 'day' ? len : 1, min = info[0].from;
@@ -131,10 +129,9 @@ dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', desc
 const MEAS = [
   ['amt', '銷售額', '實績', 'int'], ['amt_pd', '銷售額', '前期差', 'dif'], ['amt_yd', '銷售額', '{y}差', 'dif'], ['amt_yp', '銷售額', '{y}成長率', 'dpct'],
   ['share', '銷售佔比', '實績', 'pct'], ['gp', '毛利', '實績', 'int'], ['gp_yd', '毛利', '{y}差', 'dif'], ['gm', '毛利率', '實績', 'pct'], ['gm_yd', '毛利率', '{y}差', 'pp'],
-  ['cost', '成本', '實績', 'int'], ['q_kg', '銷量', '公斤', 'one'], ['q_tail', '銷量', '尾', 'one'], ['q_pack', '銷量', '包', 'one'], ['q_oth', '銷量', '其他單位', 'one'],
-  ['price', '公斤均價', '實績', 'int'], ['docs', '單據數', '實績', 'one'], ['custs', '客戶數', '實績', 'int'], ['prods', '品項數', '實績', 'int'],
+  ['cost', '成本', '實績', 'int'], ['docs', '單據數', '實績', 'one'], ['custs', '客戶數', '實績', 'int'], ['prods', '品項數', '實績', 'int'],
   ['ret', '銷退金額', '實績', 'int'], ['free', '零元出貨成本', '實績', 'int']];
-const MDEF = ['amt', 'amt_pd', 'amt_yd', 'share', 'gp', 'gp_yd', 'gm', 'gm_yd', 'q_kg', 'q_tail'];
+const MDEF = ['amt', 'amt_pd', 'amt_yd', 'share', 'gp', 'gp_yd', 'gm', 'gm_yd'];
 const DIMN = {cat: '品群', cust: '客戶', rep: '業務'};
 const ui = {open: new Set(), sort: null, dir: -1, draft: {}, quick: {}};
 const mlab = (t) => t.replace('{y}', vsName('ov'));
@@ -293,40 +290,36 @@ const chart = (el, {xs, xf, series, fmt, axis, type, label}) => {
   const hide = () => { tip.hidden = true; hair.style('visibility', 'hidden'); bars?.style('opacity', 1); };
   root.on('pointermove pointerdown', (e) => { const [px] = d3.pointer(e); show(Math.max(0, Math.min(xs.length - 1, Math.floor((px - L) / step)))); }).on('pointerleave', hide);
 };
-const AX = {amt: {zero: true, fmt: F.big}, gp: {zero: true, fmt: F.big}, q: {zero: true, fmt: F.big}, price: {fmt: F.one}, gm: {fmt: (v) => +(v * 100).toFixed(1) + '%'}};
-const VF = {amt: F.int, gp: F.int, q: F.one, price: F.one, gm: F.pct};
-const NAME = {amt: '銷售額', gp: '毛利', gm: '毛利率', q: '銷量', price: '平均單價'};
+const AX = {amt: {zero: true, fmt: F.big}, gp: {zero: true, fmt: F.big}, gm: {fmt: (v) => +(v * 100).toFixed(1) + '%'}};
+const VF = {amt: F.int, gp: F.int, gm: F.pct};
+const NAME = {amt: '銷售額', gp: '毛利', gm: '毛利率'};
 const pname = (g) => (v, long) => g === 'm' ? v.replace('-', '/') : g === 'w' ? (long ? slash(v) + ' 起一週' : slash(v).slice(2)) : slash(v).slice(long ? 0 : 2);
 const bucket = (d, g) => g === 'm' ? d.slice(0, 7) : g === 'w' ? iso(ms(d) - ((new Date(ms(d)).getUTCDay() + 6) % 7) * DAY) : d;
 const buckets = (from, to, g) => { const o = [bucket(from, g)]; for (let t = ms(from); t <= ms(to); t += DAY) { const b = bucket(iso(t), g); if (b !== o[o.length - 1]) o.push(b); } return o; };
 
 /* ---------- 02 單品 ---------- */
 const itemOf = (p, opts) => p.it_prod || opts.find((o) => o.dim === 'prod')?.name;
-const sums = (rows, unit) => { let amt = 0, cost = 0, q = 0, pa = 0, pq = 0, pc = 0; for (const r of rows) { amt += r.amt; cost += r.cost; if (r.unit === unit) { q += r.q; if (r.amt) { pa += r.amt; pq += r.q; pc += r.cost; } } }
-  return {amt, cost, gp: amt - cost, gm: amt ? (amt - cost) / amt : null, q, price: pq ? pa / pq : null, ucost: pq ? pc / pq : null}; };
-const mainUnit = (rows) => [...groupBy(rows, 'unit')].sort((a, b) => b[1].length - a[1].length)[0]?.[0] || '';
+const sums = (rows) => { let amt = 0, cost = 0; for (const r of rows) { amt += r.amt; cost += r.cost; } return {amt, cost, gp: amt - cost, gm: amt ? (amt - cost) / amt : null}; };
 dash.calc('itemSum', {inputs: ['tx', 'info', 'opts'], title: '單品彙總', description: '所選商品在查詢期間的彙總與前一年同日期比較。',
-  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows);
-    const cur = rows.filter((r) => r.d >= from && r.d <= to), a = addY(from, -1), b = addY(to, -1), y = a >= info[0].from && from <= info[0].to ? sums(rows.filter((r) => r.d >= a && r.d <= b), unit) : null, c = sums(cur, unit);
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod);
+    const cur = rows.filter((r) => r.d >= from && r.d <= to), a = addY(from, -1), b = addY(to, -1), y = a >= info[0].from && from <= info[0].to ? sums(rows.filter((r) => r.d >= a && r.d <= b)) : null, c = sums(cur);
     const g = (k) => y && y[k] > 0 ? c[k] / y[k] - 1 : null;
-    return [{prod, unit, ...c, custs: new Set(cur.map((r) => r.cust)).size, amt_r: g('amt'), q_r: g('q'), price_r: c.price ? g('price') : null, gp_r: g('gp'), gm_d: y && !bad(y.gm) && !bad(c.gm) ? c.gm - y.gm : null}]; }});
-dash.calc('itemMonth', {inputs: ['tx', 'info', 'opts'], title: '單品逐月', description: '所選商品逐月銷售額、平均單價與平均成本，單價與成本不含零元出貨。',
-  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, m: r.d.slice(0, 7)})), 'm');
-    return buckets(from, to, 'm').map((k) => ({month: k, ...sums(m.get(k) || [], unit)})); }});
+    return [{prod, ...c, custs: new Set(cur.map((r) => r.cust)).size, amt_r: g('amt'), gp_r: g('gp'), gm_d: y && !bad(y.gm) && !bad(c.gm) ? c.gm - y.gm : null}]; }});
+dash.calc('itemMonth', {inputs: ['tx', 'info', 'opts'], title: '單品逐月', description: '所選商品逐月銷售額與毛利。',
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, m: r.d.slice(0, 7)})), 'm');
+    return buckets(from, to, 'm').map((k) => ({month: k, ...sums(m.get(k) || [])})); }});
 dash.calc('itemCust', {inputs: ['tx', 'info', 'opts'], title: '單品購買客戶', description: '所選商品在查詢期間各客戶的購買情形。',
-  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), cur = rows.filter((r) => r.d >= from && r.d <= to), total = cur.reduce((s, r) => s + r.amt, 0);
-    return [...groupBy(cur, 'cust')].map(([cust, l]) => { const s = sums(l, unit); return {cust, ...s, share: total ? s.amt / total : null, last: l.reduce((a, r) => r.d > a ? r.d : a, '')}; }).sort((a, b) => b.amt - a.amt); }});
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), cur = rows.filter((r) => r.d >= from && r.d <= to), total = cur.reduce((s, r) => s + r.amt, 0);
+    return [...groupBy(cur, 'cust')].map(([cust, l]) => { const s = sums(l); return {cust, ...s, share: total ? s.amt / total : null, last: l.reduce((a, r) => r.d > a ? r.d : a, '')}; }).sort((a, b) => b.amt - a.amt); }});
 chooser('it-pick', {single: true, pri: true, options: () => optList('prod'), get: () => { const s = dash.data('itemSum'); return [s.status === 'ok' ? s.data[0].prod : '載入中…']; }, label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({it_prod: v})});
 dates('it-dates', ...live('it'));
-for (const [k, f] of [['amt', F.big], ['q', F.big], ['price', F.one], ['gp', F.big]]) { one('is-' + k, 'itemSum', (el, d) => { el.textContent = f(d[0][k]); }); one(`is-${k}-d`, 'itemSum', (el, d) => delta(el, d[0][k + '_r'])); }
-one('is-unit', 'itemSum', (el, d) => { el.textContent = d[0].unit; });
+for (const [k, f] of [['amt', F.big], ['gp', F.big]]) { one('is-' + k, 'itemSum', (el, d) => { el.textContent = f(d[0][k]); }); one(`is-${k}-d`, 'itemSum', (el, d) => delta(el, d[0][k + '_r'])); }
 one('is-gm', 'itemSum', (el, d) => { el.textContent = F.pct(d[0].gm); });
 one('is-gm-d', 'itemSum', (el, d) => delta(el, d[0].gm_d, F.pp));
 one('is-custs', 'itemSum', (el, d) => { el.textContent = F.int(d[0].custs); });
 one('it-bar', 'itemMonth', (el, d) => chart(el, {type: 'bar', xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '銷售額', color: PAL[0], vals: d.map((r) => r.amt)}], fmt: F.int, axis: AX.amt, label: '每月銷售額長條圖'}));
-one('it-line', 'itemMonth', (el, d) => chart(el, {xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '平均單價', color: PAL[0], vals: d.map((r) => r.price)}, {name: '平均成本', color: PAL[1], vals: d.map((r) => r.ucost)}], fmt: F.one, axis: AX.price, label: '每月平均單價與平均成本折線圖'}));
 const table = (el, rows, key, cells) => el.replaceChildren(...(rows.length ? rows.map((r) => h('tr', {'data-key': r[key]}, ...cells(r).map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c)))) : [h('tr', {}, h('td', {colspan: 12, class: 'msg'}, '這個條件下沒有交易'))]));
-one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int(r.amt), F.pct(r.share), F.one(r.q), F.one(r.price), F.int(r.gp), F.pct(r.gm), slash(r.last)]));
+one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int(r.amt), F.pct(r.share), F.int(r.gp), F.pct(r.gm), slash(r.last)]));
 
 /* ---------- 03 業務業績 ---------- */
 /* 期間內與前一年同日期的明細；前一年早於資料起始日時為 null */
@@ -381,15 +374,15 @@ one('tr-body', 'trend', (el, d) => { const f = pname(dash.params().tr_gran || 'm
 
 /* ---------- 05 時序單品 ---------- */
 const tiPick = (p, opts) => arr(p.ti_prods).length ? p.ti_prods.slice(0, 4) : opts.filter((o) => o.dim === 'prod').slice(0, 3).map((o) => o.name);
-dash.calc('trendItem', {inputs: ['tx', 'info', 'opts'], title: '時序列單品', description: '所選商品各期的銷售額、銷量、單價與毛利。',
+dash.calc('trendItem', {inputs: ['tx', 'info', 'opts'], title: '時序列單品', description: '所選商品各期的銷售額與毛利。',
   fn: (tx, info, opts) => { const p = dash.params(), g = p.ti_gran || 'm', {from, to} = range(info[0], p, 'ti', true), bs = buckets(from, to, g);
-    return tiPick(p, opts).flatMap((prod) => { const rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, b: bucket(r.d, g)})), 'b'); return bs.map((b) => ({p: b, prod, unit, ...sums(m.get(b) || [], unit)})); }); }});
+    return tiPick(p, opts).flatMap((prod) => { const rows = tx.filter((r) => r.prod === prod), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, b: bucket(r.d, g)})), 'b'); return bs.map((b) => ({p: b, prod, ...sums(m.get(b) || [])})); }); }});
 const tiNow = () => { const o = dash.data('opts'); return o.status === 'ok' ? tiPick(dash.params(), o.data) : []; };
 chooser('ti-pick', {pri: true, max: 4, label: (s) => s.length ? `已選 ${s.length} 項 ▾` : '選擇商品 ▾', options: () => optList('prod'), get: tiNow, set: (v) => dash.setParams({ti_prods: v})});
 dates('ti-dates', ...live('ti', true));
 listen('#ti-gran', 'change', (e) => dash.setParams({ti_gran: e.target.value}));
 listen('#ti-m', 'change', (e) => dash.setParams({ti_m: e.target.value}));
-one('ti-line', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', g = [...groupBy(d, 'prod')]; chart(el, {xs: g[0] ? g[0][1].map((r) => r.p) : [], xf: pname(p.ti_gran || 'm'), fmt: VF[m], axis: AX[m], label: `商品${NAME[m]}折線圖`, series: g.map(([n, l], i) => ({name: n + (m === 'q' || m === 'price' ? `（${l[0].unit}）` : ''), color: PAL[i], vals: l.map((r) => r[m])}))}); });
+one('ti-line', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', g = [...groupBy(d, 'prod')]; chart(el, {xs: g[0] ? g[0][1].map((r) => r.p) : [], xf: pname(p.ti_gran || 'm'), fmt: VF[m], axis: AX[m], label: `商品${NAME[m]}折線圖`, series: g.map(([n, l], i) => ({name: n, color: PAL[i], vals: l.map((r) => r[m])}))}); });
 one('ti-head', 'trendItem', (el, d) => el.replaceChildren(h('tr', {}, h('th', {}, '期間'), ...[...groupBy(d, 'prod').keys()].map((n) => h('th', {}, n)))));
 one('ti-body', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', f = pname(p.ti_gran || 'm'), g = [...groupBy(d, 'prod').values()]; el.replaceChildren(...(g[0] || []).map((r, i) => h('tr', {}, h('td', {}, f(r.p, true)), ...g.map((l) => h('td', {}, VF[m](l[i][m])))))); });
 

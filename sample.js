@@ -10,8 +10,8 @@ window.makeSample = () => {
     for (let i = 1; i <= docs; i++) {
       const ci = Math.floor(rnd() * custs.length), no = day.replaceAll('-', '') + String(i).padStart(3, '0'), back = rnd() < .01;
       for (let k = 1 + Math.floor(rnd() * 3); k--;) {
-        const [name, unit, price] = pick(prods), q = Math.ceil(rnd() * 60 * season) * (back ? -1 : 1), p = Math.round(price * (.92 + rnd() * .16) * (d.getUTCFullYear() === 2026 ? 1.05 : 1));
-        rows.push({[c.date]: day, [c.doc]: no, [c.docType]: back ? '銷退單' : '銷貨單', [c.rep]: reps[ci % reps.length], [c.customer]: custs[ci], [c.product]: name, [c.qty]: q, [c.unit]: unit, [c.currency]: window.DASH_CONFIG.currency, [c.amount]: p * q, [c.cost]: Math.round(price * (.72 + rnd() * .14)) * q});
+        const [name, , price] = pick(prods), q = Math.ceil(rnd() * 60 * season) * (back ? -1 : 1), p = Math.round(price * (.92 + rnd() * .16) * (d.getUTCFullYear() === 2026 ? 1.05 : 1));
+        rows.push({[c.date]: day, [c.doc]: no, [c.docType]: back ? '銷退單' : '銷貨單', [c.rep]: reps[ci % reps.length], [c.customer]: custs[ci], [c.product]: name, [c.currency]: window.DASH_CONFIG.currency, [c.amount]: p * q, [c.cost]: Math.round(price * (.72 + rnd() * .14)) * q});
       }
     }
   }

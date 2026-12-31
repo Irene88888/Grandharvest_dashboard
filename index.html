@@ -69,16 +69,13 @@
 <div class="filters"><div class="fld"><span class="lb">商品</span><span data-draw="it-pick"></span></div><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="it-dates"></span></div></div>
 <div class="chips" id="it-kpi">
 <div class="chip"><span>銷售額</span><b data-draw="is-amt">—</b> <span class="d" data-draw="is-amt-d"></span></div>
-<div class="chip"><span>銷量(<i data-draw="is-unit">—</i>)</span><b data-draw="is-q">—</b> <span class="d" data-draw="is-q-d"></span></div>
-<div class="chip"><span>平均單價</span><b data-draw="is-price">—</b> <span class="d" data-draw="is-price-d"></span></div>
 <div class="chip"><span>毛利</span><b data-draw="is-gp">—</b> <span class="d" data-draw="is-gp-d"></span></div>
 <div class="chip"><span>毛利率</span><b data-draw="is-gm">—</b> <span class="d" data-draw="is-gm-d"></span></div>
 <div class="chip"><span>購買客戶數</span><b data-draw="is-custs">—</b></div></div>
-<p class="note">括號內為<span data-draw="yn-it">去年</span>同期比較。平均單價不含零元出貨。</p>
-<div class="grid2"><div class="box" id="it-c1"><h3>每月銷售額</h3><div class="ch" data-draw="it-bar"></div></div>
-<div class="box" id="it-c2"><h3>每月平均單價與平均成本</h3><div class="ch" data-draw="it-line"></div></div></div>
+<p class="note">括號內為<span data-draw="yn-it">去年</span>同期比較。</p>
+<div class="it-c"><div class="box" id="it-c1"><h3>每月銷售額</h3><div class="ch" data-draw="it-bar"></div></div></div>
 <h3 class="sec">購買客戶</h3>
-<div class="tw tall"><table class="t"><thead><tr><th>客戶</th><th>銷售額</th><th>佔比</th><th>銷量</th><th>平均單價</th><th>毛利</th><th>毛利率</th><th>最近交易日</th></tr></thead><tbody data-draw="it-cust"></tbody></table></div>
+<div class="tw tall"><table class="t"><thead><tr><th>客戶</th><th>銷售額</th><th>佔比</th><th>毛利</th><th>毛利率</th><th>最近交易日</th></tr></thead><tbody data-draw="it-cust"></tbody></table></div>
 </section>
 
 <section class="view" id="rep" hidden>
@@ -119,10 +116,9 @@
 <h2 class="h">時序列分析_單品</h2>
 <div class="filters"><div class="fld"><span class="lb">商品(最多 4 項)</span><span data-draw="ti-pick"></span></div><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="ti-dates"></span></div>
 <label class="fld"><span class="lb">週期</span><select class="dash-select" id="ti-gran"><option value="w">週</option><option value="m" selected>月</option></select></label>
-<label class="fld"><span class="lb">量值</span><select class="dash-select" id="ti-m"><option value="amt">銷售額</option><option value="q">銷量</option><option value="price">平均單價</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
+<label class="fld"><span class="lb">量值</span><select class="dash-select" id="ti-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
 <div class="box" id="ti-c"><h3>商品走勢對照</h3><div class="ch" data-draw="ti-line"></div></div>
 <div class="tw tall"><table class="t"><thead data-draw="ti-head"></thead><tbody data-draw="ti-body"></tbody></table></div>
-<p class="note">銷量與單價依各商品主要交易單位計算，單位不同的商品請勿直接比較高低。</p>
 </section>
 
 <section class="view" id="heat" hidden>

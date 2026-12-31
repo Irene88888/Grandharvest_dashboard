@@ -7,7 +7,7 @@ window.DASH_CONFIG = {
   /* Excel 欄位名稱：左邊是程式用的代號，右邊改成你的欄位名稱 */
   columns: {
     date: '單據日期', doc: '單據編號', docType: '單據類型名稱', rep: '業務人員姓名', customer: '客戶名稱',
-    product: '產品名稱', qty: '發貨數量', unit: '交易單位名稱', currency: '交易幣別', amount: '表身本幣金額', cost: '成本',
+    product: '產品名稱', currency: '交易幣別', amount: '表身本幣金額', cost: '成本',
   },
   returnPattern: /銷退/,         // 單據類型符合時視為銷退
 
