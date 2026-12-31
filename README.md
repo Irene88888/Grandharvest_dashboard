@@ -22,27 +22,15 @@
 
 需要 2024 年 6 月之後更新過的 Chrome、Edge、Safari 或 Firefox。
 
-## 後台自動讀取 Google Drive，用密碼開啟
+## 上傳 Excel 後自動更新，用密碼開啟
 
-`.github/workflows/publish.yml` 會在台灣時間 08:07 到 21:37 每 30 分鐘讀取一次 Drive 檔案，只留指定幣別與用得到的欄位，**加密後**發布到 GitHub Pages。看的人輸入共用密碼就能開啟，不需要 Google 帳號。GitHub 忙碌時排程可能延後或略過。
+真實的 Excel 放在另一個**私人** repository。上傳後，那裡的 workflow 會執行本專案的 `tools/build.mjs`：讀取最後上傳的 `.xlsx`，只留指定幣別與用得到的欄位，**加密後**發布到本專案的 `gh-pages` 分支。看的人打開網頁、輸入共用密碼就能使用。
 
-第一次設定：
-
-1. 在 [Google Cloud](https://console.cloud.google.com/) 建立專案，啟用 **Google Drive API**，再建立服務帳戶與 JSON 金鑰。
-2. 把 Drive 檔案的一般存取權設為「限制」，並共用給服務帳戶的電子郵件（檢視者）。
-3. 在 repository 的 Settings → Secrets and variables → Actions 新增三個 **Secrets**：`GOOGLE_KEY`（JSON 金鑰的全部內容）、`DRIVE_FILE_ID`（檔案網址 `/d/` 後面那一段）、`DASH_PASSWORD`（共用密碼，至少 12 個字）。
-4. Settings → Pages 的 Source 改成 **GitHub Actions**。
-5. 同一個 Actions 設定頁的 **Variables** 新增 `DASH_ENABLED`，值為 `true`。
-6. 到 Actions → 更新儀表板 → Run workflow 執行第一次。
-
-注意事項：
-
-- 金鑰與密碼只能放在 Secrets，**不可放進檔案或提交紀錄**。
-- 加密檔是公開的，安全性全靠密碼。請用不容易猜的長密碼，不要用公司名稱、電話或年份。
-- 換密碼：更新 `DASH_PASSWORD` 後執行一次 workflow。已經被下載的舊檔仍可用舊密碼開啟。
+- **更新資料：** 把新的 Excel 上傳到私人 repository 最上層，檔名不限。
+- **換密碼：** 更新私人 repository 的 Secret `DASH_PASSWORD`（至少 12 個字），再執行一次 workflow。已經被下載的舊檔仍可用舊密碼開啟。
+- **權杖到期：** 重新產生只限本專案、Contents 可寫入的權杖，更新 Secret `PUBLISH_TOKEN`。
+- 加密檔是公開的，安全性全靠密碼。請用不容易猜的長密碼。
 - 網址後面加上 `#key=密碼` 可以直接開啟，但拿到這個連結的人就等於拿到密碼。
-- 更新資料要換掉同一個檔案的內容（Drive 的「管理版本」），另外上傳新檔會改變檔案代號。
-- repository 超過 60 天沒有任何變動時，GitHub 會停用排程，到 Actions 頁面重新啟用即可。
 
 ## Excel 需要的欄位
 
@@ -74,6 +62,6 @@
 | `app.js` | 計算與圖表 |
 | `reader.js` | 讀取 Excel 與 CSV |
 | `sample.js` | 產生虛構範例資料 |
-| `tools/`、`.github/workflows/` | 後台讀取、加密與發布 |
+| `tools/` | 讀取、加密與產生網站 |
 | `runtime.js`、`load.js` | 重繪與載入流程 |
 | `vendor/` | [D3](https://d3js.org) 7.9.0（ISC 授權）、[DM Sans](https://github.com/googlefonts/dm-fonts) 字型（OFL 授權） |
