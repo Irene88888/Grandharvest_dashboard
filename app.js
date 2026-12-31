@@ -405,6 +405,18 @@ one('ht-body', 'heat', (el, d) => {
 });
 listen('#ht-by', 'change', (e) => dash.setParams({ht_by: e.target.value}));
 
+/* ---------- 首頁數字看板 ---------- */
+/* 當日、當周、當月銷售額，以今天（台灣時間）為準；期間起點晚於資料截止日時寫「尚無資料」，不寫 0 */
+let nowDay = '';
+one('now', 'info', (el, d) => { const tx = need(el, 'tx'); if (!tx) return; const now = nowDay = today(), end = d[0].to;
+  el.replaceChildren(...[['當日', now], ['當周', bucket(now, 'w')], ['當月', now.slice(0, 7) + '-01']].map(([t, from]) => {
+    const none = from > end, span = from === now ? slash(now) : `${slash(from)} 至 ${slash(now)}`;
+    return h('div', {class: 'led'}, h('span', {}, t + '銷售額'), h('b', {class: none ? 'none' : null}, none ? '尚無資料' : F.int(tx.reduce((s, r) => r.d >= from && r.d <= now ? s + r.amt : s, 0))),
+      h('small', {}, span, ...(end < now ? [h('i', {}, `資料只到 ${slash(end)}`)] : []))); })); });
+/* 頁面開著過了午夜，回到畫面時換成新的一天 */
+const newDay = () => { if (nowDay && nowDay !== today()) dash.draw('now'); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); }); setInterval(newDay, 60000);
+
 /* ---------- 換頁 ---------- */
 /* 手機選單會左右滑動，換頁後把目前頁面的按鈕移到看得到的位置 */
 const navShow = () => { if (matchMedia('(max-width:640px)').matches) all('.nav').forEach((n) => { const b = n.querySelector('[aria-current]'); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; }); };
