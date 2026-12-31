@@ -318,34 +318,48 @@ one('it-line', 'itemMonth', (el, d) => chart(el, {xs: d.map((r) => r.month), xf:
 const table = (el, rows, key, cells) => el.replaceChildren(...(rows.length ? rows.map((r) => h('tr', {'data-key': r[key]}, ...cells(r).map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c)))) : [h('tr', {}, h('td', {colspan: 12, class: 'msg'}, '這個條件下沒有交易'))]));
 one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int(r.amt), F.pct(r.share), F.one(r.q), F.one(r.price), F.int(r.gp), F.pct(r.gm), slash(r.last)]));
 
-/* ---------- 03 利益計算 ---------- */
-dash.calc('pair', {inputs: ['tx', 'info', 'opts'], title: '客戶單品近 12 個月實績', description: '所選客戶與商品截至資料截止日前 12 個月的均價、均成本與月均量，不含零元出貨。',
-  fn: (tx, info, opts) => { const p = dash.params(), cust = p.pf_cust || opts.find((o) => o.dim === 'cust')?.name, mine = tx.filter((r) => r.cust === cust && r.amt), start = addD(addY(info[0].to, -1), 1);
-    const top = (l) => [...groupBy(l, 'prod')].map(([k, v]) => [k, v.reduce((s, r) => s + r.amt, 0)]).sort((a, b) => b[1] - a[1])[0]?.[0];
-    const prod = p.pf_prod || top(mine.filter((r) => r.d >= start)) || top(mine) || '', rows = mine.filter((r) => r.prod === prod), unit = mainUnit(rows), l = rows.filter((r) => r.d >= start), s = sums(l, unit);
-    return [{cust, prod, unit, price: s.price, ucost: s.ucost, mq: s.q / 12, lines: l.length, last: rows.reduce((a, r) => r.d > a ? r.d : a, '')}]; }});
-const pairNow = () => { const d = dash.data('pair'); return d.status === 'ok' ? d.data[0] : null; };
-chooser('pf-cust', {single: true, pri: true, options: () => optList('cust'), get: () => [pairNow()?.cust ?? '載入中…'], label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({pf_cust: v, pf_prod: null})});
-chooser('pf-prod', {single: true, pri: true, options: () => { const t = dash.data('tx'), c = pairNow()?.cust; return t.status === 'ok' ? [...groupBy(t.data.filter((r) => r.cust === c && r.amt), 'prod')].map(([k, v]) => [k, v.reduce((s, r) => s + r.amt, 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : []; }, get: () => [pairNow()?.prod || '—'], label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({pf_cust: pairNow()?.cust, pf_prod: v})});
-const PF = ['price', 'cost', 'q', 'fee', 'goal'], pfIn = (k) => Number(document.querySelector('#pf-' + k)?.value) || 0;
-const round = (v, n) => bad(v) ? '' : String(+v.toFixed(n));
-const fillPf = (r) => { for (const [k, v] of [['price', round(r.price, 2)], ['cost', round(r.ucost, 2)], ['q', round(r.mq, 1)]]) all('#pf-' + k).forEach((e) => { e.value = v; }); };
-one('pf-unit', 'pair', (el, d) => { el.textContent = d[0].unit || '—'; });
-one('pf-lines', 'pair', (el, d) => { el.textContent = F.int(d[0].lines); });
-one('pf-last', 'pair', (el, d) => { el.textContent = slash(d[0].last) || '—'; });
-const calcPf = (price, cost, q, fee) => { const u = price - cost - fee; return {price, cost, q, fee, u, gm: price ? u / price : null, sales: price * q, m: u * q, y: u * q * 12}; };
-one('pf-out', 'pair', (el, d) => {
-  const r = d[0], key = r.cust + '›' + r.prod; if (ui.pf !== key) { ui.pf = key; fillPf(r); }
-  const has = !bad(r.price), a = has ? calcPf(r.price, r.ucost, r.mq, 0) : {}, b = calcPf(pfIn('price'), pfIn('cost'), pfIn('q'), pfIn('fee')), goal = pfIn('goal') / 100;
-  const row = (t, k, f, df) => h('tr', {}, h('td', {}, t), h('td', {}, f(a[k])), h('td', {}, f(b[k])), h('td', {class: bad(a[k]) || Math.abs(b[k] - a[k]) < 5e-3 * (k === 'gm' ? .1 : 1) || k === 'cost' || k === 'fee' ? null : b[k] > a[k] ? 'up' : 'dn'}, bad(a[k]) || bad(b[k]) ? '—' : (df || ((v) => (v > 0 ? '+' : '') + f(v)))(b[k] - a[k])));
-  const extra = (t, v) => h('tr', {class: 'tot'}, h('td', {}, t), h('td', {}, ''), h('td', {}, F.two(v)), h('td', {}, bad(v) || !b.price ? '' : F.dpct(v / b.price - 1)));
-  el.replaceChildren(row('每單位售價', 'price', F.two), row('每單位成本', 'cost', F.two), row('每單位運費及其他', 'fee', F.two), row('每單位利益', 'u', F.two), row('利益率', 'gm', F.pct, F.pp), row('每月銷量', 'q', F.one), row('每月銷售額', 'sales', F.int), row('每月利益', 'm', F.int), row('每年利益', 'y', F.int),
-    extra('損益兩平售價', b.cost + b.fee), extra('達目標毛利率所需售價', goal < 1 ? (b.cost + b.fee) / (1 - goal) : null));
+/* ---------- 03 業務業績 ---------- */
+/* 期間內與前年同日期的明細；前年早於資料起始日時為 null */
+const span2 = (rows, {from, to}, min) => { const a = addY(from, -1), b = addY(to, -1); return [rows.filter((r) => r.d >= from && r.d <= to), a >= min ? rows.filter((r) => r.d >= a && r.d <= b) : null]; };
+const versus = (cur, old) => { const m = measure(cur, 1), y = old && measure(old, 1);
+  return {...m, amt_y: y ? y.amt : null, amt_d: y ? m.amt - y.amt : null, amt_r: y && y.amt > 0 ? m.amt / y.amt - 1 : null, gp_y: y ? y.gp : null, gp_r: y && y.gp > 0 ? m.gp / y.gp - 1 : null, gm_y: y ? y.gm : null,
+    gm_d: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null, custs_d: y ? m.custs - y.custs : null}; };
+const versusBy = (cur, old, k) => { const a = groupBy(cur, k), b = groupBy(old || [], k), all_ = cur.reduce((s, r) => s + r.amt, 0);
+  return [...new Set([...a.keys(), ...b.keys()])].map((name) => { const v = versus(a.get(name) || [], old && (b.get(name) || [])); return {name, ...v, share: all_ ? v.amt / all_ : null}; }).sort((x, y) => y.amt - x.amt); };
+dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0].from); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep')]; }});
+const repOf = (p, reps) => reps.some((r) => r.name === p.rp_rep) ? p.rp_rep : reps[1]?.name;
+dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0].from), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
+  return {rep, sum: versus(cur, old), cust: versusBy(cur, old, 'cust'), prod: versusBy(cur, old, 'prod'), month: buckets(rg.from, rg.to, 'm').map((k) => ({p: k, ...versus(m.get(k) || [], old && (y.get(k) || []))}))}; }});
+const repSet = (v) => dash.setParams({rp_rep: v});
+dates('rp-dates', ...live('rp'));
+listen('#rp-m', 'change', (e) => dash.setParams({rp_m: e.target.value}));
+one('rp-range', 'info', (el, d) => { const r = range(d[0], dash.params(), 'rp'); el.textContent = slash(r.from) + ' 至 ' + slash(r.to); });
+one('rp-n', 'reps', (el, d) => { el.textContent = F.int(d.slice(1).filter((r) => r.docs).length); });
+one('rp-top', 'reps', (el, d) => { el.textContent = d[1]?.name ?? '—'; });
+one('rp-top-s', 'reps', (el, d) => { el.textContent = F.pct(d[1]?.share); });
+one('rp-bars', 'reps', (el, d) => {
+  const k = dash.params().rp_m || 'amt', rows = d.slice(1).filter((r) => !bad(r[k]) || !bad(r[k + '_y'])).sort((a, b) => (bad(b[k]) ? -Infinity : b[k]) - (bad(a[k]) ? -Infinity : a[k])), now = dash.data('repOne').data?.rep, f = k === 'gm' ? F.pct : F.big;
+  if (!rows.length) { el.replaceChildren(h('div', {class: 'msg'}, '這個條件下沒有交易')); return; }
+  const v = rows.flatMap((r) => [r[k], r[k + '_y']]).filter((x) => !bad(x)), lo = Math.min(0, ...v), hi = Math.max(0, ...v) || 1, at = (x) => (x - lo) / (hi - lo) * 100, has = rows.some((r) => !bad(r[k + '_y']));
+  const bar = (x, cls) => { if (bad(x) || !x) return null; const i = h('i', {class: cls}); i.style.left = Math.min(at(x), at(0)) + '%'; i.style.width = Math.abs(at(x) - at(0)) + '%'; return i; };
+  el.replaceChildren(h('div', {class: 'lg'}, h('span', {}, h('i', {class: 'k1'}), '本期'), has ? h('span', {}, h('i', {class: 'k2'}), '前年同期') : null), h('div', {class: 'hb'}, ...rows.map((r) => h('button', {type: 'button', 'aria-pressed': String(r.name === now), title: `${r.name}　本期 ${f(r[k])}　前年同期 ${f(r[k + '_y'])}`, onclick: () => repSet(r.name)},
+    h('span', {class: 'hn'}, r.name), h('span', {class: 'hp'}, bar(r[k], 'b1'), has ? bar(r[k + '_y'], 'b2') : null), h('span', {class: 'hv'}, f(r[k]))))));
 });
-one('pf-sens', 'pair', (el) => el.replaceChildren(...[-.1, -.05, -.03, 0, .03, .05, .1].map((s) => { const c = calcPf(pfIn('price') * (1 + s), pfIn('cost'), pfIn('q'), pfIn('fee')); return h('tr', {class: s ? '' : 'tot'}, h('td', {}, s ? (s > 0 ? '+' : '') + Math.round(s * 100) + '%' : '目前試算'), h('td', {}, F.two(c.price)), h('td', {}, F.two(c.u)), h('td', {}, F.pct(c.gm)), h('td', {class: c.m < 0 ? 'dn' : null}, F.int(c.m))); })));
-const redoPf = () => { dash.draw('pf-out'); dash.draw('pf-sens'); };
-PF.forEach((k) => listen('#pf-' + k, 'input', redoPf));
-listen('#pf-reset', 'click', () => { const r = pairNow(); if (r) { fillPf(r); all('#pf-fee').forEach((e) => { e.value = '0'; }); redoPf(); } });
+const cellsOf = (r) => [F.int(r.amt), F.pct(r.share), F.int(r.amt_y), [F.dif(r.amt_d), signed('amt_d', r.amt_d)], [F.dpct(r.amt_r), signed('amt_r', r.amt_r)], F.int(r.gp), F.pct(r.gm), [F.pp(r.gm_d), signed('gm_d', r.gm_d)]];
+one('rp-body', 'reps', (el, d) => { const now = dash.data('repOne').data?.rep;
+  el.replaceChildren(...d.map((r, i) => h('tr', {class: !i ? 'tot' : r.name === now ? 'on' : null}, h('td', {}, i ? h('button', {class: 'ln', 'aria-pressed': String(r.name === now), onclick: () => repSet(r.name)}, `${i}. ${r.name}`) : r.name),
+    ...[...cellsOf(r), F.int(r.custs), F.int(r.docs)].map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c))))); });
+chooser('rp-pick', {single: true, pri: true, options: () => { const d = dash.data('reps'); return d.status === 'ok' ? d.data.slice(1).map((r) => r.name) : []; }, get: () => [dash.data('repOne').data?.rep ?? '—'], label: (s) => s[0] + ' ▾', set: repSet});
+for (const [k, f] of [['amt', F.big], ['gp', F.big]]) { one('ro-' + k, 'repOne', (el, d) => { el.textContent = f(d.sum[k]); }); one(`ro-${k}-d`, 'repOne', (el, d) => delta(el, d.sum[k + '_r'])); }
+one('ro-gm', 'repOne', (el, d) => { el.textContent = F.pct(d.sum.gm); });
+one('ro-gm-d', 'repOne', (el, d) => delta(el, d.sum.gm_d, F.pp));
+one('ro-custs', 'repOne', (el, d) => { el.textContent = F.int(d.sum.custs); });
+one('ro-custs-d', 'repOne', (el, d) => delta(el, d.sum.custs_d, F.dif));
+one('ro-prods', 'repOne', (el, d) => { el.textContent = F.int(d.sum.prods); });
+one('ro-avg', 'repOne', (el, d) => { el.textContent = d.sum.docs ? F.big(d.sum.amt / d.sum.docs) : '—'; });
+one('ro-line', 'repOne', (el, d) => { const m = dash.params().rp_m || 'amt'; chart(el, {xs: d.month.map((r) => r.p), xf: pname('m'), fmt: VF[m], axis: AX[m], label: `${d.rep}每月${NAME[m]}與前年同期折線圖`,
+  series: [...(d.month.some((r) => !bad(r[m + '_y'])) ? [{name: '前年同期', color: 'var(--cds-chart-muted,#999)', dash: '5 4', vals: d.month.map((r) => r[m + '_y'])}] : []), {name: '本期' + NAME[m], color: PAL[0], vals: d.month.map((r) => r[m])}]}); });
+for (const k of ['cust', 'prod']) one('ro-' + k, 'repOne', (el, d) => table(el, d[k], 'name', (r) => [r.name, ...cellsOf(r)]));
 
 /* ---------- 04 時序總覽 ---------- */
 dash.calc('trend', {inputs: ['tx', 'info'], title: '時序列總覽', description: '各日、週或月的銷售額與毛利，並列前年同期。',
@@ -389,8 +403,14 @@ const htMonths = (d) => d[0] ? Object.keys(d[0]).filter((k) => /^\d{4}-\d\d$/.te
 listen('#ht-dim', 'change', (e) => dash.setParams({ht_dim: e.target.value}));
 listen('#ht-m', 'change', (e) => dash.setParams({ht_m: e.target.value}));
 one('ht-head', 'heat', (el, d) => el.replaceChildren(h('tr', {}, h('th', {'data-field': 'name'}, '項目'), h('th', {'data-field': 'total'}, '全期間'), ...htMonths(d).map((k) => h('th', {'data-field': k}, k.slice(2).replace('-', '/'))))));
-one('ht-body', 'heat', (el, d) => { const gm = dash.params().ht_m === 'gm', f = gm ? F.pct : F.int, ks = htMonths(d), hi = gm ? .5 : Math.max(1, ...d.flatMap((r) => ks.map((k) => r[k] || 0)));
-  el.replaceChildren(...d.map((r) => h('tr', {'data-key': r.name}, h('td', {}, r.name), h('td', {}, f(r.total)), ...ks.map((k) => { const v = r[k], t = h('td', {}, bad(v) ? '' : f(v)); if (!bad(v) && v) t.style.background = `color-mix(in srgb, ${v < 0 ? 'var(--color-bad)' : 'var(--heat)'} ${Math.round(6 + 49 * Math.sqrt(Math.min(1, Math.abs(v) / hi)))}%, transparent)`; return t; })))); });
+/* 顏色依數值高低排名平均分成 7 級，避免少數大數字讓其他格都變淡 */
+one('ht-body', 'heat', (el, d) => {
+  const p = dash.params(), f = p.ht_m === 'gm' ? F.pct : F.int, ks = htMonths(d), vals = (r) => ks.map((k) => r[k]).filter((v) => v > 0).sort((a, b) => a - b), whole = p.ht_by === 'all' ? d.flatMap(vals).sort((a, b) => a - b) : null;
+  el.replaceChildren(...d.map((r) => { const l = whole || vals(r);
+    const cls = (v) => bad(v) || !v ? null : v < 0 ? 'hneg' : 'h' + (l.length < 2 ? 4 : 1 + Math.min(6, Math.floor(d3.bisectLeft(l, v) / (l.length - 1) * 7)));
+    return h('tr', {'data-key': r.name}, h('td', {}, r.name), h('td', {}, f(r.total)), ...ks.map((k) => h('td', {class: cls(r[k])}, bad(r[k]) ? '' : f(r[k])))); }));
+});
+listen('#ht-by', 'change', (e) => dash.setParams({ht_by: e.target.value}));
 
 /* ---------- 換頁 ---------- */
 const go = (id, set) => { const v = all('.view'); if (!v.some((e) => e.id === id)) return; pops.forEach((c) => c()); v.forEach((e) => { e.hidden = e.id !== id; });
@@ -403,6 +423,6 @@ window.addEventListener('beforeprint', () => { was ??= all('.view').find((e) => 
 window.addEventListener('afterprint', () => { if (was) go(was); was = null; });
 
 /* 換檔案時清掉畫面上的暫存選擇 */
-window.resetView = () => { ui.open.clear(); ui.sort = null; ui.dir = -1; ui.pf = null; for (const k in ui.draft) delete ui.draft[k]; pend();
+window.resetView = () => { ui.open.clear(); ui.sort = null; ui.dir = -1; for (const k in ui.draft) delete ui.draft[k]; pend();
   all('input[name=ovdim]').forEach((e) => { e.checked = e.value === 'cat'; }); all('input[name=ovbasis]').forEach((e) => { e.checked = e.value === 'sum'; });
-  for (const [k, v] of [['tr-gran', 'm'], ['tr-m', 'amt'], ['ti-gran', 'm'], ['ti-m', 'amt'], ['ht-dim', 'cat'], ['ht-m', 'amt']]) all('#' + k).forEach((e) => { e.value = v; }); };
+  for (const [k, v] of [['tr-gran', 'm'], ['tr-m', 'amt'], ['ti-gran', 'm'], ['ti-m', 'amt'], ['ht-dim', 'cat'], ['ht-m', 'amt'], ['ht-by', 'row'], ['rp-m', 'amt']]) all('#' + k).forEach((e) => { e.value = v; }); };
