@@ -45,5 +45,10 @@ rmSync('_site', {recursive: true, force: true}); mkdirSync('_site');
 for (const f of ['app.js', 'config.js', 'font.css', 'load.js', 'reader.js', 'runtime.js', 'sample.js', 'style.css', 'vendor']) cpSync(f, `_site/${f}`, {recursive: true});
 const page = readFileSync('index.html', 'utf8'), mark = '<meta name="dash-data" content="">';
 if (!page.includes(mark)) stop('index.html 缺少 dash-data 標記');
-writeFileSync('_site/index.html', page.replace(mark, '<meta name="dash-data" content="data.enc">')); writeFileSync('_site/data.enc', locked);
+/* 畫面內容改由 page.js 放入，通訊軟體預覽連結時就不會抓到頁面上的文字 */
+const from = page.indexOf('<div id="dash-root">'), to = page.indexOf('<script src=');
+if (from < 0 || to < from) stop('index.html 的結構不符');
+writeFileSync('_site/page.js', `document.currentScript.insertAdjacentHTML('beforebegin', ${JSON.stringify(page.slice(from, to))});\n`);
+writeFileSync('_site/index.html', (page.slice(0, from) + '<script src="page.js"></script>\n' + page.slice(to)).replace(mark, '<meta name="dash-data" content="data.enc">'));
+writeFileSync('_site/data.enc', locked);
 console.log('完成：資料已加密，準備發布');
