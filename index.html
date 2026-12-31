@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 禁止頁面對外連線：載入的交易資料不會離開瀏覽器 -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>一站式動態儀表板</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<header class="hero"><h1 class="ttl" id="ttl">一站式動態儀表板</h1><div class="bar"></div>
+<p class="sub"><span id="lbl">台幣交易</span>，資料期間 <span data-draw="span-from">—</span> 至 <span data-draw="span-to">—</span>，共 <span data-draw="span-n">—</span> 筆明細</p></header>
+<div class="load"><button class="btn go" id="pick">載入 Excel</button><input type="file" id="file" accept=".xlsx,.csv" aria-label="選擇交易明細檔案" hidden><button class="btn" id="to-sample" hidden>改看範例資料</button><span id="load-msg" role="status"></span></div>
+<nav class="nav" aria-label="分析頁面" hidden>
+<button data-go="home">回首頁</button><button data-go="overview">基礎分析(總覽)</button><button data-go="item">基礎分析(單品)</button><button data-go="profit">單客戶單品利益計算表</button><button data-go="trend">時序列分析(總覽)</button><button data-go="trend-item">時序列分析(單品)</button><button data-go="heat">月份熱度表</button></nav>
+
+<section class="view" id="home">
+<h2 class="sec">基礎分析</h2>
+<div class="cards">
+<button class="card" data-go="overview"><span class="no">01</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 17v-5h3v5zM12 17V9h3v8zM17 17V6h3v11z"/></svg></span><b>基礎分析(總覽)</b><small>整體銷售概況</small><span class="enter">進入</span></button>
+<button class="card" data-go="item"><span class="no">02</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg></span><b>基礎分析(單品)</b><small>單一商品表現</small><span class="enter">進入</span></button>
+<button class="card" data-go="profit"><span class="no">03</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20H5zM8 5h8v4H8zM8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></span><b>單客戶單品利益計算表</b><small>售價與利益試算</small><span class="enter">進入</span></button>
+</div>
+<h2 class="sec">時序模組</h2>
+<div class="cards">
+<button class="card" data-go="trend"><span class="no">04</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></span><b>時序列分析(總覽)</b><small>日、週、月走勢與前年比較</small><span class="enter">進入</span></button>
+<button class="card" data-go="trend-item"><span class="no">05</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 5-7"/></svg></span><b>時序列分析(單品)</b><small>多商品走勢對照</small><span class="enter">進入</span></button>
+<button class="card" data-go="heat"><span class="no">06</span><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M8 2v5M16 2v5M7 14h3M14 14h3M7 18h3"/></svg></span><b>月份熱度表</b><small>各品群、客戶逐月消長</small><span class="enter">進入</span></button>
+</div>
+</section>
+
+<section class="view fs-m" id="overview" hidden>
+<div class="top"><h2 class="h">基礎分析_總覽</h2>
+<div class="chips push">
+<div class="chip"><span>銷售額(前年比)</span><b data-draw="k-amt">—</b> <span class="d" data-draw="k-amt-d"></span></div>
+<div class="chip"><span>毛利(前年比)</span><b data-draw="k-gp">—</b> <span class="d" data-draw="k-gp-d"></span></div>
+<div class="chip"><span>毛利率(前年差)</span><b data-draw="k-gm">—</b> <span class="d" data-draw="k-gm-d"></span></div></div></div>
+<p class="lead">查詢期間 <b data-draw="ov-range">—</b>，銷售額最高的是<b data-draw="ov-top">—</b>，佔 <b data-draw="ov-top-s">—</b>。</p>
+<div class="top"><button class="btn" id="ov-fold" aria-expanded="true" aria-controls="ov-filters">收合／展開篩選器</button>
+<label class="fld push"><span class="lb">字體大小</span><select class="dash-select" id="ov-fs"><option value="s">小</option><option value="m" selected>中</option><option value="l">大</option></select></label></div>
+<div class="filters" id="ov-filters">
+<div class="fld"><span class="lb">日期</span><span class="fld" data-draw="ov-dates"></span></div>
+<div class="fld"><span class="lb">篩選對象</span><label><input type="radio" name="ovdim" value="cat" checked> 商品</label><label><input type="radio" name="ovdim" value="cust"> 客戶</label><label><input type="radio" name="ovdim" value="rep"> 業務</label></div>
+<div class="fld"><span class="lb">計算方式</span><label><input type="radio" name="ovbasis" value="sum" checked> 期間合計</label><label><input type="radio" name="ovbasis" value="day"> 日均</label></div>
+<div class="fld"><span data-draw="ov-measures"></span><span data-draw="ov-cats"></span><span data-draw="ov-custs"></span><span data-draw="ov-reps"></span></div>
+<div class="fld push"><button class="btn go" id="ov-run">查詢</button><button class="btn" id="ov-reset">清除條件</button><button class="btn" id="ov-dl">下載</button></div>
+<p class="note" id="ov-pending" role="status" hidden>條件已變更，按「查詢」更新表格。</p>
+</div>
+<div class="tw tall"><table class="t" id="ov-table"><thead data-draw="ov-head"></thead><tbody data-draw="ov-body"></tbody></table></div>
+<p class="note">點品群、客戶或業務名稱可展開明細，點欄位標題可排序。前期為緊接在前、天數相同的期間；前年為去年同日期。比較期早於資料起始日時顯示「—」。日均以日曆天數計算。</p>
+<p class="note">銷售額為本幣金額，已扣銷退；毛利為銷售額減成本，包含零元出貨（如樣品、內部領用）的成本。品群依產品名稱自動歸類。</p>
+</section>
+
+<section class="view" id="item" hidden>
+<h2 class="h">基礎分析_單品</h2>
+<div class="filters"><div class="fld"><span class="lb">商品</span><span data-draw="it-pick"></span></div><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="it-dates"></span></div></div>
+<div class="chips" id="it-kpi">
+<div class="chip"><span>銷售額</span><b data-draw="is-amt">—</b> <span class="d" data-draw="is-amt-d"></span></div>
+<div class="chip"><span>銷量(<i data-draw="is-unit">—</i>)</span><b data-draw="is-q">—</b> <span class="d" data-draw="is-q-d"></span></div>
+<div class="chip"><span>平均單價</span><b data-draw="is-price">—</b> <span class="d" data-draw="is-price-d"></span></div>
+<div class="chip"><span>毛利</span><b data-draw="is-gp">—</b> <span class="d" data-draw="is-gp-d"></span></div>
+<div class="chip"><span>毛利率</span><b data-draw="is-gm">—</b> <span class="d" data-draw="is-gm-d"></span></div>
+<div class="chip"><span>購買客戶數</span><b data-draw="is-custs">—</b></div></div>
+<p class="note">括號內為前年同期比較。平均單價不含零元出貨。</p>
+<div class="grid2"><div class="box" id="it-c1"><h3>每月銷售額</h3><div class="ch" data-draw="it-bar"></div></div>
+<div class="box" id="it-c2"><h3>每月平均單價與平均成本</h3><div class="ch" data-draw="it-line"></div></div></div>
+<h3 class="sec">購買客戶</h3>
+<div class="tw tall"><table class="t"><thead><tr><th>客戶</th><th>銷售額</th><th>佔比</th><th>銷量</th><th>平均單價</th><th>毛利</th><th>毛利率</th><th>最近交易日</th></tr></thead><tbody data-draw="it-cust"></tbody></table></div>
+</section>
+
+<section class="view" id="profit" hidden>
+<h2 class="h">單客戶單品利益計算表</h2>
+<p class="lead">選客戶與商品後，會帶入近 12 個月的實際均價、成本與月均量，改左邊數字就能試算。</p>
+<div class="filters"><div class="fld"><span class="lb">客戶</span><span data-draw="pf-cust"></span></div><div class="fld"><span class="lb">商品</span><span data-draw="pf-prod"></span></div></div>
+<div class="calc"><div class="box" id="pf-in"><h3>試算條件</h3>
+<label>每單位售價<input type="number" id="pf-price" min="0" step="any"></label>
+<label>每單位成本<input type="number" id="pf-cost" min="0" step="any"></label>
+<label>每月銷量<input type="number" id="pf-q" min="0" step="any"></label>
+<label>每單位運費及其他<input type="number" id="pf-fee" min="0" step="any" value="0"></label>
+<label>目標毛利率 %<input type="number" id="pf-goal" min="0" max="99" step="any" value="15"></label>
+<button class="btn" id="pf-reset">還原為實際值</button>
+<p class="note">單位：<b data-draw="pf-unit">—</b>。近 12 個月交易 <b data-draw="pf-lines">—</b> 筆，最近一筆 <b data-draw="pf-last">—</b>。</p></div>
+<div><div class="tw"><table class="t"><thead><tr><th>項目</th><th>近 12 個月實際</th><th>試算</th><th>差異</th></tr></thead><tbody data-draw="pf-out"></tbody></table></div>
+<h3 class="sec">售價變動對每月利益的影響</h3>
+<div class="tw"><table class="t"><thead><tr><th>售價調整</th><th>售價</th><th>單位利益</th><th>利益率</th><th>每月利益</th></tr></thead><tbody data-draw="pf-sens"></tbody></table></div>
+<p class="note">假設銷量不隨售價改變。月均量為近 12 個月總量除以 12，不含零元出貨。</p></div></div>
+</section>
+
+<section class="view" id="trend" hidden>
+<h2 class="h">時序列分析_總覽</h2>
+<div class="filters"><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="tr-dates"></span></div>
+<label class="fld"><span class="lb">週期</span><select class="dash-select" id="tr-gran"><option value="d">日</option><option value="w">週</option><option value="m" selected>月</option></select></label>
+<label class="fld"><span class="lb">量值</span><select class="dash-select" id="tr-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label>
+<div class="fld"><span data-draw="tr-cats"></span><span data-draw="tr-custs"></span><span data-draw="tr-reps"></span></div></div>
+<div class="box" id="tr-c"><h3>本期與前年同期走勢</h3><div class="ch" data-draw="tr-line"></div></div>
+<div class="tw tall"><table class="t"><thead><tr><th>期間</th><th>銷售額</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>前年毛利率</th></tr></thead><tbody data-draw="tr-body"></tbody></table></div>
+<p class="note">以週檢視時，前年同期往前推 52 週，讓星期對齊；週以星期一的日期表示。</p>
+</section>
+
+<section class="view" id="trend-item" hidden>
+<h2 class="h">時序列分析_單品</h2>
+<div class="filters"><div class="fld"><span class="lb">商品(最多 4 項)</span><span data-draw="ti-pick"></span></div><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="ti-dates"></span></div>
+<label class="fld"><span class="lb">週期</span><select class="dash-select" id="ti-gran"><option value="w">週</option><option value="m" selected>月</option></select></label>
+<label class="fld"><span class="lb">量值</span><select class="dash-select" id="ti-m"><option value="amt">銷售額</option><option value="q">銷量</option><option value="price">平均單價</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
+<div class="box" id="ti-c"><h3>商品走勢對照</h3><div class="ch" data-draw="ti-line"></div></div>
+<div class="tw tall"><table class="t"><thead data-draw="ti-head"></thead><tbody data-draw="ti-body"></tbody></table></div>
+<p class="note">銷量與單價依各商品主要交易單位計算，單位不同的商品請勿直接比較高低。</p>
+</section>
+
+<section class="view" id="heat" hidden>
+<h2 class="h">月份熱度表</h2>
+<div class="filters"><label class="fld"><span class="lb">對象</span><select class="dash-select" id="ht-dim"><option value="cat">品群</option><option value="cust">客戶(前 30 名)</option><option value="prod">商品(前 30 名)</option><option value="rep">業務</option></select></label>
+<label class="fld"><span class="lb">量值</span><select class="dash-select" id="ht-m"><option value="amt">銷售額(千元)</option><option value="gp">毛利(千元)</option><option value="gm">毛利率</option></select></label></div>
+<div class="tw tall"><table class="t" id="ht-table" ><thead data-draw="ht-head"></thead><tbody data-draw="ht-body"></tbody></table></div>
+<p class="note">顏色越深，數值越高；紅色為負值。最後一個月只計到資料截止日。</p>
+</section>
+</div>
+<script src="vendor/d3.min.js"></script>
+<script src="config.js"></script>
+<script src="sample.js"></script>
+<script src="reader.js"></script>
+<script src="runtime.js"></script>
+<script src="app.js"></script>
+<script src="load.js"></script>
+</body>
+</html>

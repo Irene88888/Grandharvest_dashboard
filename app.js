@@ -1,0 +1,407 @@
+/* ---------- 共用工具 ---------- */
+const DAY = 864e5;
+const ms = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const iso = (n) => new Date(n).toISOString().slice(0, 10);
+const addD = (s, n) => iso(ms(s) + n * DAY);
+const addY = (s, n) => { const y = String(+s.slice(0, 4) + n); return s.slice(5) === '02-29' ? y + '-02-28' : y + s.slice(4); };
+const slash = (s) => (s || '').replaceAll('-', '/');
+const N0 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
+const N1 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 1});
+const N2 = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const bad = (v) => v == null || !Number.isFinite(v);
+const F = {
+  int: (v) => bad(v) ? '—' : N0.format(v), one: (v) => bad(v) ? '—' : N1.format(v), two: (v) => bad(v) ? '—' : N2.format(v),
+  pct: (v) => bad(v) ? '—' : (v * 100).toFixed(1) + '%',
+  pp: (v) => bad(v) ? '—' : (v > 0 ? '+' : '') + (v * 100).toFixed(1) + ' 百分點',
+  dif: (v) => bad(v) ? '—' : (v > 0 ? '+' : '') + N0.format(v),
+  dpct: (v) => bad(v) ? '—' : (v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%',
+  big: (v) => bad(v) ? '—' : Math.abs(v) >= 1e8 ? N2.format(v / 1e8) + ' 億' : Math.abs(v) >= 1e4 ? N1.format(v / 1e4) + ' 萬' : N0.format(v),
+};
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.filter((x) => x != null));
+  return e;
+};
+const all = (q) => [...document.querySelectorAll(q)];
+const listen = (q, ev, fn) => all(q).forEach((e) => e.addEventListener(ev, fn));
+const arr = (v) => Array.isArray(v) ? v : [];
+/* 狀態不是 ok 時在原處說明，並回傳 null */
+const need = (el, id) => {
+  const d = dash.data(id);
+  if (d.status === 'ok') return d.data;
+  const t = d.status === 'error' ? '這部分資料載入失敗，請重新整理頁面。' : d.status === 'loading' ? '載入中…' : '—';
+  if (el.tagName === 'TBODY') el.replaceChildren(h('tr', {}, h('td', {colspan: 12, class: 'msg'}, t)));
+  else if (el.tagName === 'THEAD') el.replaceChildren();
+  else if (el.classList.contains('ch')) el.replaceChildren(h('div', {class: 'msg'}, t));
+  else el.textContent = '—';
+  return null;
+};
+
+/* ---------- 品群歸類：由上而下，第一個符合的規則為準 ---------- */
+const CFG = window.DASH_CONFIG, COL = CFG.columns;
+const catOf = (name) => (CFG.categories.find(([, re]) => re.test(name)) || [CFG.otherCategory])[0];
+const num = (v) => +String(v ?? 0).replaceAll(',', '') || 0;
+const day = (v) => { const m = String(v ?? '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+
+dash.calc('tx', {inputs: ['trade'],
+  fn: (trade) => trade.filter((r) => r[COL.currency] === CFG.currency && day(r[COL.date])).map((r) => ({
+    d: day(r[COL.date]), doc: r[COL.doc], ret: CFG.returnPattern.test(r[COL.docType] || ''), rep: r[COL.rep] || '未填', cust: r[COL.customer] || '未填',
+    prod: r[COL.product] || '未填', cat: catOf(r[COL.product] || ''), unit: r[COL.unit] || '', q: num(r[COL.qty]), amt: num(r[COL.amount]), cost: num(r[COL.cost])}))});
+
+dash.calc('info', {inputs: ['tx'], title: '資料範圍', description: '台幣明細的起訖日與筆數。',
+  fn: (tx) => { let from = '9999', to = ''; for (const r of tx) { if (r.d < from) from = r.d; if (r.d > to) to = r.d; } return [{from, to, n: tx.length}]; }});
+
+dash.calc('opts', {inputs: ['tx'], title: '篩選選項', description: '各維度的項目，依銷售額由高到低。',
+  fn: (tx) => ['cat', 'cust', 'rep', 'prod'].flatMap((dim) => {
+    const m = new Map(); for (const r of tx) m.set(r[dim], (m.get(r[dim]) || 0) + r.amt);
+    const l = [...m].sort((a, b) => dim === 'cat' ? a[0].localeCompare(b[0]) : b[1] - a[1]);
+    return l.map(([name, amt]) => ({dim, name, amt}));
+  })});
+const optList = (dim) => { const o = dash.data('opts'); return o.status === 'ok' ? o.data.filter((x) => x.dim === dim).map((x) => x.name) : []; };
+
+/* 期間：未設定時從最新年度 1/1（full 為全部期間）到資料截止日 */
+const range = (info, p, k, full) => ({from: p[k + '_from'] || (full ? info.from : info.to.slice(0, 4) + '-01-01'), to: p[k + '_to'] || info.to});
+const picker = (p, k) => { const c = arr(p[k + '_cat']), u = arr(p[k + '_cust']), r = arr(p[k + '_rep']);
+  return (x) => (!c.length || c.includes(x.cat)) && (!u.length || u.includes(x.cust)) && (!r.length || r.includes(x.rep)); };
+
+/* 一組明細的所有量值 */
+const measure = (rows, days) => {
+  const o = {amt: 0, cost: 0, q_kg: 0, q_tail: 0, q_pack: 0, q_oth: 0, ret: 0, free: 0}; let pa = 0, pq = 0;
+  const docs = new Set(), custs = new Set(), prods = new Set();
+  for (const r of rows) {
+    o.amt += r.amt; o.cost += r.cost;
+    o[r.unit === '公斤' ? 'q_kg' : r.unit === '尾' ? 'q_tail' : r.unit === '包' ? 'q_pack' : 'q_oth'] += r.q;
+    if (r.ret) o.ret += r.amt; if (!r.amt) o.free += r.cost;
+    if (r.unit === '公斤' && r.amt) { pa += r.amt; pq += r.q; }
+    docs.add(r.doc); custs.add(r.cust); prods.add(r.prod);
+  }
+  o.gp = o.amt - o.cost; o.docs = docs.size;
+  for (const k in o) o[k] /= days;
+  o.gm = o.amt ? o.gp / o.amt : null; o.price = pq ? pa / pq : null; o.custs = custs.size; o.prods = prods.size;
+  return o;
+};
+const groupBy = (rows, k) => { const m = new Map(); for (const r of rows) { const g = m.get(r[k]); g ? g.push(r) : m.set(r[k], [r]); } return m; };
+
+/* ---------- 01 總覽 ---------- */
+const CHILD = {cat: 'prod', cust: 'prod', rep: 'cust'};
+dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', description: '查詢期間各項目的銷售額、毛利與銷量，並與前期、前年同日期比較。',
+  fn: (tx, info) => {
+    const p = dash.params(), {from, to} = range(info[0], p, 'ov'), dim = p.ov_dim || 'cat', kid = CHILD[dim], ok = picker(p, 'ov');
+    const len = (ms(to) - ms(from)) / DAY + 1, days = p.ov_basis === 'day' ? len : 1, min = info[0].from;
+    const pf = addD(from, -len), pt = addD(from, -1), yf = addY(from, -1), yt = addY(to, -1);
+    const rows = tx.filter(ok), cut = (a, b) => rows.filter((r) => r.d >= a && r.d <= b);
+    const cur = cut(from, to), prev = pf >= min ? cut(pf, pt) : null, year = yf >= min ? cut(yf, yt) : null;
+    const total = cur.reduce((s, r) => s + r.amt, 0) / days;
+    const line = (key, name, level, parent, c, a, b) => {
+      const m = measure(c || [], days), pv = prev && measure(a || [], days), y = year && measure(b || [], days);
+      return {key, name, level, parent, ...m, share: total ? m.amt / total : null, amt_pd: pv ? m.amt - pv.amt : null, amt_yd: y ? m.amt - y.amt : null,
+        amt_yp: y && y.amt > 0 ? m.amt / y.amt - 1 : null, gp_yd: y ? m.gp - y.gp : null, gp_yp: y && y.gp > 0 ? m.gp / y.gp - 1 : null,
+        gm_yd: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null};
+    };
+    const names = (...ms) => [...new Set(ms.flatMap((m) => [...m.keys()]))];
+    const out = [line('合計', '合計', 0, '', cur, prev, year)];
+    const gc = groupBy(cur, dim), gp = groupBy(prev || [], dim), gy = groupBy(year || [], dim);
+    for (const n of names(gc, gp, gy)) {
+      out.push(line(n, n, 1, '', gc.get(n), gp.get(n), gy.get(n)));
+      const a = groupBy(gc.get(n) || [], kid), b = groupBy(gp.get(n) || [], kid), c = groupBy(gy.get(n) || [], kid);
+      for (const k of names(a, b, c)) out.push(line(n + '›' + k, k, 2, n, a.get(k), b.get(k), c.get(k)));
+    }
+    return out;
+  }});
+
+const MEAS = [
+  ['amt', '銷售額', '實績', 'int'], ['amt_pd', '銷售額', '前期差', 'dif'], ['amt_yd', '銷售額', '前年差', 'dif'], ['amt_yp', '銷售額', '前年成長率', 'dpct'],
+  ['share', '銷售佔比', '實績', 'pct'], ['gp', '毛利', '實績', 'int'], ['gp_yd', '毛利', '前年差', 'dif'], ['gm', '毛利率', '實績', 'pct'], ['gm_yd', '毛利率', '前年差', 'pp'],
+  ['cost', '成本', '實績', 'int'], ['q_kg', '銷量', '公斤', 'one'], ['q_tail', '銷量', '尾', 'one'], ['q_pack', '銷量', '包', 'one'], ['q_oth', '銷量', '其他單位', 'one'],
+  ['price', '公斤均價', '實績', 'int'], ['docs', '單據數', '實績', 'one'], ['custs', '客戶數', '實績', 'int'], ['prods', '品項數', '實績', 'int'],
+  ['ret', '銷退金額', '實績', 'int'], ['free', '零元出貨成本', '實績', 'int']];
+const MDEF = ['amt', 'amt_pd', 'amt_yd', 'share', 'gp', 'gp_yd', 'gm', 'gm_yd', 'q_kg', 'q_tail'];
+const DIMN = {cat: '品群', cust: '客戶', rep: '業務'};
+const ui = {open: new Set(), sort: null, dir: -1, draft: {}, mode: {}};
+const cols = () => { const s = dash.params().ov_meas; const l = arr(s).length ? s : MDEF; return MEAS.filter((m) => l.includes(m[0])); };
+const signed = (k, v) => /_(pd|yd|yp|d|r)$/.test(k) && !bad(v) && v ? (v > 0 ? 'up' : 'dn') : null;
+const sortBy = (k) => { if (ui.sort === k) { if (ui.dir > 0 && k !== 'name') { ui.sort = null; ui.dir = -1; } else ui.dir = -ui.dir; } else { ui.sort = k; ui.dir = k === 'name' ? 1 : -1; } dash.draw('ov-head'); dash.draw('ov-body'); };
+const arrow = (k) => ui.sort === k ? (ui.dir > 0 ? ' ▲' : ' ▼') : '';
+const ariaSort = (k) => ui.sort === k ? (ui.dir > 0 ? 'ascending' : 'descending') : null;
+
+dash.draw('ov-head', (el) => {
+  const c = cols(), top = h('tr', {}, h('th', {rowspan: 2, 'data-field': 'name', 'aria-sort': ariaSort('name')}, h('button', {onclick: () => sortBy('name')}, (DIMN[dash.params().ov_dim] || '品群') + arrow('name')))), sub = h('tr');
+  for (let i = 0; i < c.length;) { let n = 1; while (c[i + n]?.[1] === c[i][1]) n++; top.append(h('th', {colspan: n}, c[i][1])); i += n; }
+  for (const m of c) sub.append(h('th', {'data-field': m[0], 'aria-sort': ariaSort(m[0])}, h('button', {onclick: () => sortBy(m[0])}, m[2] + arrow(m[0]))));
+  el.replaceChildren(top, sub);
+});
+const ovRows = (rows, open) => {
+  const k = ui.sort, dim = dash.params().ov_dim || 'cat';
+  const cmp = (a, b) => { const s = k || (dim === 'cat' && a.level === 1 ? 'name' : 'amt'), dir = k ? ui.dir : s === 'name' ? 1 : -1;
+    if (s === 'name') return dir * a.name.localeCompare(b.name, 'zh-Hant'); if (bad(a[s])) return 1; if (bad(b[s])) return -1; return dir * (a[s] - b[s]); };
+  const kids = groupBy(rows.filter((r) => r.level === 2), 'parent');
+  return rows.filter((r) => r.level === 0).concat(rows.filter((r) => r.level === 1).sort(cmp).flatMap((r) => [r, ...(open(r.key) ? (kids.get(r.key) || []).sort(cmp) : [])]));
+};
+dash.draw('ov-body', (el) => {
+  const rows = need(el, 'overview'); if (!rows) return;
+  const c = cols();
+  el.replaceChildren(...ovRows(rows, (k) => ui.open.has(k)).map((r) => h('tr', {'data-key': r.key, class: ['tot', '', 'sub'][r.level]},
+    h('td', {}, r.level === 1 ? h('button', {class: 'tg', 'aria-expanded': String(ui.open.has(r.key)), onclick: () => { ui.open.has(r.key) ? ui.open.delete(r.key) : ui.open.add(r.key); dash.draw('ov-body'); }}, r.name) : r.name),
+    ...c.map(([k, , , f]) => h('td', {class: signed(k, r[k])}, F[f](r[k]))))));
+});
+const one = (name, src, fn) => dash.draw(name, (el) => { const d = need(el, src); if (d) fn(el, d); });
+const delta = (el, v, f = F.dpct) => { el.textContent = '(' + f(v) + ')'; el.className = 'd ' + (bad(v) || !v ? '' : v > 0 ? 'up' : 'dn'); };
+one('span-from', 'info', (el, d) => { el.textContent = slash(d[0].from); });
+one('span-to', 'info', (el, d) => { el.textContent = slash(d[0].to); });
+one('span-n', 'info', (el, d) => { el.textContent = F.int(d[0].n); });
+one('k-amt', 'overview', (el, d) => { el.textContent = F.big(d[0].amt); });
+one('k-amt-d', 'overview', (el, d) => delta(el, d[0].amt_yp));
+one('k-gp', 'overview', (el, d) => { el.textContent = F.big(d[0].gp); });
+one('k-gp-d', 'overview', (el, d) => delta(el, d[0].gp_yp));
+one('k-gm', 'overview', (el, d) => { el.textContent = F.pct(d[0].gm); });
+one('k-gm-d', 'overview', (el, d) => delta(el, d[0].gm_yd, F.pp));
+const best = (d) => d.filter((r) => r.level === 1).reduce((a, b) => !a || b.amt > a.amt ? b : a, null);
+one('ov-range', 'info', (el, d) => { const r = range(d[0], dash.params(), 'ov'); el.textContent = slash(r.from) + ' 至 ' + slash(r.to); });
+one('ov-top', 'overview', (el, d) => { el.textContent = best(d)?.name.replace(/^\d\d(?=\D)/, '') ?? '—'; });
+one('ov-top-s', 'overview', (el, d) => { el.textContent = F.pct(best(d)?.share); });
+
+/* ---------- 控制項 ---------- */
+/* 日期：日曆或月份選單，加上常用期間 */
+const dates = (name, get, set, full) => dash.draw(name, (el) => {
+  const i = need(el, 'info'); if (!i) return;
+  if (el.contains(document.activeElement) && document.activeElement.type === 'date') return;
+  const {from: min, to: max} = i[0], cur = get(i[0]), mode = ui.mode[name] || 'd';
+  const redraw = () => { el.replaceChildren(); dash.draw(name); };
+  const put = (from, to) => { from = from < min ? min : from; to = to > max ? max : to; if (from > to) [from, to] = [to, from]; set(from, to); redraw(); };
+  const months = []; for (let m = min.slice(0, 7); m <= max.slice(0, 7); m = addD(m + '-28', 5).slice(0, 7)) months.push(m);
+  const end = (m) => addD(addD(m + '-28', 5).slice(0, 7) + '-01', -1);
+  const inp = (lab, v, fn) => {
+    if (mode === 'm') { const s = h('select', {class: 'dash-select', 'aria-label': lab, onchange: () => fn(s.value)}, ...months.map((m) => new Option(m.replace('-', '/'), m))); s.value = v.slice(0, 7); return s; }
+    const e = h('input', {type: 'date', 'aria-label': lab, min, max, value: v, onchange: () => { if (e.value && e.validity.valid) { const x = e.value; e.blur(); fn(x); } }, onblur: () => { if (!e.value || !e.validity.valid) e.value = v; }});
+    return e;
+  };
+  const md = h('select', {class: 'dash-select', 'aria-label': '日期單位', onchange: () => { ui.mode[name] = md.value; redraw(); }}, new Option('日', 'd'), new Option('月', 'm')); md.value = mode;
+  const y = max.slice(0, 4), pre = [['近 7 天', addD(max, -6), max], ['近 30 天', addD(max, -29), max], ['本月', max.slice(0, 7) + '-01', max], ['今年', y + '-01-01', max], ['去年', (y - 1) + '-01-01', (y - 1) + '-12-31'], ['全部', min, max]];
+  el.replaceChildren(md, '起始', inp('起始日', cur.from, (v) => put(mode === 'm' ? v + '-01' : v, cur.to)), '結束', inp('結束日', cur.to, (v) => put(cur.from, mode === 'm' ? end(v) : v)),
+    h('span', {class: 'presets'}, ...pre.map(([t, a, b]) => h('button', {type: 'button', onclick: () => put(a, b)}, t))));
+});
+const live = (k, full) => [(info) => range(info, dash.params(), k, full), (from, to) => dash.setParams({[k + '_from']: from, [k + '_to']: to})];
+
+/* 下拉清單：可搜尋，單選或複選 */
+const pops = new Set();
+const chooser = (name, {label, options, get, set, single, max, pri}) => dash.draw(name, {
+  mount(el) {
+    const btn = h('button', {type: 'button', class: 'btn' + (pri ? ' pri' : ''), 'aria-expanded': 'false'}), find = h('input', {type: 'search', placeholder: '搜尋', 'aria-label': '搜尋'});
+    const list = h('div', {class: 'opts'}), pop = h('div', {class: 'pop', hidden: true}, find, list), box = h('span', {class: 'pk'}, btn, pop);
+    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    const fill = () => {
+      const q = find.value.trim().toLowerCase(), sel = get(), items = options().map((o) => Array.isArray(o) ? o : [o, o]).filter((o) => o[1].toLowerCase().includes(q));
+      list.replaceChildren(...items.map(([v, t]) => single
+        ? h('button', {type: 'button', 'aria-pressed': String(sel[0] === v), onclick: () => { close(); set(v); btn.focus(); }}, t)
+        : h('label', {}, h('input', {type: 'checkbox', checked: sel.includes(v), disabled: max && sel.length >= max && !sel.includes(v), onchange: () => { const s = get(); set(s.includes(v) ? s.filter((x) => x !== v) : [...s, v]); fill(); say(); }}), t)));
+      if (!items.length) list.replaceChildren(h('div', {class: 'msg'}, '沒有符合的項目'));
+    };
+    const say = () => { btn.textContent = label(get()); };
+    find.addEventListener('input', fill);
+    if (!single) pop.append(h('div', {class: 'pf'}, h('button', {type: 'button', class: 'btn', onclick: () => { set([]); fill(); say(); }}, '清除'), h('button', {type: 'button', class: 'btn pri', onclick: () => { close(); btn.focus(); }}, '完成')));
+    btn.addEventListener('click', () => { const o = pop.hidden; pops.forEach((c) => c()); if (o) { pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); find.value = ''; fill();
+      pop.style.left = '0px'; const r = pop.getBoundingClientRect(), w = document.documentElement.clientWidth; if (r.right > w - 8) pop.style.left = Math.min(0, w - 8 - r.right) + 'px'; find.focus(); } });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { close(); btn.focus(); } });
+    pops.add(close); el.replaceChildren(box);
+    return {say, close, box};
+  },
+  update(el, m) { m.say(); },
+  unmount(el, m) { pops.delete(m.close); },
+});
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pk')) pops.forEach((c) => c()); });
+const names = (what) => (s) => s.length ? `${what}：${s.length === 1 ? s[0] : '已選 ' + s.length + ' 項'}` : `${what}：不篩選`;
+
+/* 總覽：先改條件，按查詢才套用 */
+const D = ui.draft, ovGet = (k, dflt) => k in D ? D[k] : dash.params()[k] ?? dflt;
+const pend = () => all('#ov-pending').forEach((e) => { e.hidden = !Object.keys(D).length; });
+const ovSet = (o) => { Object.assign(D, o); pend(); };
+dates('ov-dates', (i) => { const p = {...dash.params(), ...D}; return range(i, p, 'ov'); }, (a, b) => ovSet({ov_from: a, ov_to: b}));
+chooser('ov-measures', {pri: true, label: (s) => `量值選擇（${s.length || MDEF.length}/${MEAS.length} 項）`, options: () => MEAS.map((m) => [m[0], m[1] + (m[2] === '實績' ? '' : ' ' + m[2])]), get: () => { const v = arr(ovGet('ov_meas')); return v.length ? v : MDEF; }, set: (v) => ovSet({ov_meas: v})});
+for (const [n, dim, t] of [['ov-cats', 'cat', '品群'], ['ov-custs', 'cust', '客戶'], ['ov-reps', 'rep', '業務']])
+  chooser(n, {pri: true, label: names(t), options: () => optList(dim), get: () => arr(ovGet('ov_' + dim)), set: (v) => ovSet({['ov_' + dim]: v})});
+listen('input[name=ovdim]', 'change', (e) => ovSet({ov_dim: e.target.value}));
+listen('input[name=ovbasis]', 'change', (e) => ovSet({ov_basis: e.target.value}));
+const apply = () => { const o = {...D}; for (const k in D) delete D[k]; if ('ov_dim' in o) { ui.open.clear(); ui.sort = null; ui.dir = -1; } pend(); if (Object.keys(o).length) dash.setParams(o); };
+listen('#ov-run', 'click', apply);
+listen('#ov-reset', 'click', () => {
+  Object.assign(D, {ov_from: null, ov_to: null, ov_dim: 'cat', ov_basis: 'sum', ov_cat: [], ov_cust: [], ov_rep: [], ov_meas: []}); apply();
+  all('input[name=ovdim]').forEach((e) => { e.checked = e.value === 'cat'; }); all('input[name=ovbasis]').forEach((e) => { e.checked = e.value === 'sum'; });
+  ['ov-dates', 'ov-measures', 'ov-cats', 'ov-custs', 'ov-reps', 'ov-head', 'ov-body'].forEach((n) => dash.draw(n));
+});
+listen('#ov-fold', 'click', (e) => all('#ov-filters').forEach((f) => { f.hidden = !f.hidden; e.currentTarget.setAttribute('aria-expanded', String(!f.hidden)); }));
+listen('#ov-fs', 'change', (e) => all('#overview').forEach((v) => { v.classList.remove('fs-s', 'fs-m', 'fs-l'); v.classList.add('fs-' + e.target.value); }));
+listen('#ov-dl', 'click', () => {
+  const d = dash.data('overview'); if (d.status !== 'ok') return;
+  /* 以 = + - @ 開頭的文字前加單引號，避免試算表當成公式 */
+  const q = (v) => { let s = v == null || (typeof v === 'number' && !Number.isFinite(v)) ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s; };
+  const c = cols(), i = dash.data('info').data[0], r = range(i, dash.params(), 'ov');
+  const lines = [['層級', '上層項目', '名稱', ...c.map((m) => m[1] + (m[2] === '實績' ? '' : '_' + m[2]))], ...ovRows(d.data, () => true).map((x) => [x.level, x.parent, x.name, ...c.map((m) => x[m[0]])])];
+  window.saveFile(`基礎分析總覽_${r.from}_${r.to}.csv`, '\ufeff' + lines.map((l) => l.map(q).join(',')).join('\r\n'));
+});
+
+/* ---------- 圖表 ---------- */
+const tipAt = (box, tip, x, w) => { tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(w - tw, x + 14 + tw > w ? x - tw - 14 : x + 14)) + 'px'; };
+/* series: [{name, color, vals, dash}]；type 為 bar 時只畫第一組 */
+const chart = (el, {xs, xf, series, fmt, axis, type, label}) => {
+  const W = Math.max(260, el.clientWidth), H = 280, vals = series.flatMap((s) => s.vals).filter((v) => !bad(v));
+  if (!vals.length) { el.replaceChildren(h('div', {class: 'msg'}, '這個條件下沒有交易')); return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (type === 'bar' || axis.zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+  if (lo === hi) { hi += Math.abs(hi) * .1 || 1; lo -= axis.zero ? 0 : Math.abs(lo) * .1; }
+  const y = d3.scaleLinear([lo, hi], [H - 28, 12]).nice(5), ticks = y.ticks(5);
+  const lgd = series.length > 1 ? h('div', {class: 'lg'}, ...series.map((s) => { const i = h('i'); i.style.background = s.color; return h('span', {}, i, s.name); })) : null;
+  const root = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', label);
+  const tip = h('div', {class: 'tip', hidden: true}), wrap = h('div', {}, root.node(), tip); wrap.style.position = 'relative';
+  el.replaceChildren(...(lgd ? [lgd] : []), wrap);
+  const gl = root.append('g'), tx = gl.selectAll('text').data(ticks).join('text').text((d) => axis.fmt(d));
+  const L = Math.ceil(d3.max(tx.nodes(), (n) => n.getComputedTextLength())) + 10, R = W - 14;
+  tx.attr('x', L - 8).attr('y', (d) => y(d) + 4).attr('text-anchor', 'end');
+  gl.selectAll('line').data(ticks).join('line').attr('x1', L).attr('x2', R).attr('y1', y).attr('y2', y).style('stroke', (d) => d === 0 ? 'var(--cds-chart-axis,#999)' : 'var(--cds-chart-grid,#8883)');
+  const step = (R - L) / xs.length, x = (i) => L + step * (i + .5);
+  const every = Math.max(1, Math.ceil(68 / step));
+  root.append('g').selectAll('text').data(xs.map((v, i) => [v, i]).filter(([, i]) => i % every === 0)).join('text').attr('x', ([, i]) => Math.max(L + 18, Math.min(R - 22, x(i)))).attr('y', H - 8).attr('text-anchor', 'middle').text(([v]) => xf(v));
+  const hair = root.append('line').attr('y1', 12).attr('y2', H - 28).style('stroke', 'var(--cds-chart-reference,#888)').style('visibility', 'hidden');
+  let bars;
+  if (type === 'bar') bars = root.append('g').selectAll('rect').data(series[0].vals).join('rect').attr('x', (d, i) => x(i) - Math.min(24, step * .7) / 2).attr('width', Math.min(24, step * .7)).attr('rx', 3)
+    .attr('y', (d) => y(Math.max(0, d || 0))).attr('height', (d) => Math.abs(y(d || 0) - y(0))).style('fill', series[0].color);
+  else series.forEach((s) => {
+    const ln = d3.line().defined((d) => !bad(d)).x((d, i) => x(i)).y((d) => y(d));
+    root.append('path').attr('d', ln(s.vals)).attr('fill', 'none').style('stroke', s.color).attr('stroke-width', 2.2).attr('stroke-linejoin', 'round').attr('stroke-dasharray', s.dash || null);
+    root.append('g').selectAll('circle').data(s.vals.map((v, i) => [v, i]).filter(([v, i]) => !bad(v) && (xs.length <= 26 || (bad(s.vals[i - 1]) && bad(s.vals[i + 1]))))).join('circle').attr('cx', ([, i]) => x(i)).attr('cy', ([v]) => y(v)).attr('r', 3.5).style('fill', s.color);
+  });
+  const show = (i) => {
+    hair.attr('x1', x(i)).attr('x2', x(i)).style('visibility', type === 'bar' ? 'hidden' : 'visible'); bars?.style('opacity', (d, j) => j === i ? 1 : .55);
+    tip.replaceChildren(h('div', {}, xf(xs[i], true)), ...series.map((s) => { const k = h('i'); k.style.cssText = `display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle;background:${s.color}`; return h('div', {}, k, h('b', {}, (s.fmt || fmt)(s.vals[i])), ' ' + s.name); }));
+    tipAt(wrap, tip, x(i), W);
+  };
+  const hide = () => { tip.hidden = true; hair.style('visibility', 'hidden'); bars?.style('opacity', 1); };
+  root.on('pointermove pointerdown', (e) => { const [px] = d3.pointer(e); show(Math.max(0, Math.min(xs.length - 1, Math.floor((px - L) / step)))); }).on('pointerleave', hide);
+};
+const AX = {amt: {zero: true, fmt: F.big}, gp: {zero: true, fmt: F.big}, q: {zero: true, fmt: F.big}, price: {fmt: F.one}, gm: {fmt: (v) => +(v * 100).toFixed(1) + '%'}};
+const VF = {amt: F.int, gp: F.int, q: F.one, price: F.one, gm: F.pct};
+const NAME = {amt: '銷售額', gp: '毛利', gm: '毛利率', q: '銷量', price: '平均單價'};
+const pname = (g) => (v, long) => g === 'm' ? v.replace('-', '/') : g === 'w' ? (long ? slash(v) + ' 起一週' : slash(v).slice(2)) : slash(v).slice(long ? 0 : 2);
+const bucket = (d, g) => g === 'm' ? d.slice(0, 7) : g === 'w' ? iso(ms(d) - ((new Date(ms(d)).getUTCDay() + 6) % 7) * DAY) : d;
+const buckets = (from, to, g) => { const o = [bucket(from, g)]; for (let t = ms(from); t <= ms(to); t += DAY) { const b = bucket(iso(t), g); if (b !== o[o.length - 1]) o.push(b); } return o; };
+
+/* ---------- 02 單品 ---------- */
+const itemOf = (p, opts) => p.it_prod || opts.find((o) => o.dim === 'prod')?.name;
+const sums = (rows, unit) => { let amt = 0, cost = 0, q = 0, pa = 0, pq = 0, pc = 0; for (const r of rows) { amt += r.amt; cost += r.cost; if (r.unit === unit) { q += r.q; if (r.amt) { pa += r.amt; pq += r.q; pc += r.cost; } } }
+  return {amt, cost, gp: amt - cost, gm: amt ? (amt - cost) / amt : null, q, price: pq ? pa / pq : null, ucost: pq ? pc / pq : null}; };
+const mainUnit = (rows) => [...groupBy(rows, 'unit')].sort((a, b) => b[1].length - a[1].length)[0]?.[0] || '';
+dash.calc('itemSum', {inputs: ['tx', 'info', 'opts'], title: '單品彙總', description: '所選商品在查詢期間的彙總與前年同日期比較。',
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows);
+    const cur = rows.filter((r) => r.d >= from && r.d <= to), a = addY(from, -1), b = addY(to, -1), y = a >= info[0].from ? sums(rows.filter((r) => r.d >= a && r.d <= b), unit) : null, c = sums(cur, unit);
+    const g = (k) => y && y[k] > 0 ? c[k] / y[k] - 1 : null;
+    return [{prod, unit, ...c, custs: new Set(cur.map((r) => r.cust)).size, amt_r: g('amt'), q_r: g('q'), price_r: c.price ? g('price') : null, gp_r: g('gp'), gm_d: y && !bad(y.gm) && !bad(c.gm) ? c.gm - y.gm : null}]; }});
+dash.calc('itemMonth', {inputs: ['tx', 'info', 'opts'], title: '單品逐月', description: '所選商品逐月銷售額、平均單價與平均成本，單價與成本不含零元出貨。',
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, m: r.d.slice(0, 7)})), 'm');
+    return buckets(from, to, 'm').map((k) => ({month: k, ...sums(m.get(k) || [], unit)})); }});
+dash.calc('itemCust', {inputs: ['tx', 'info', 'opts'], title: '單品購買客戶', description: '所選商品在查詢期間各客戶的購買情形。',
+  fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), cur = rows.filter((r) => r.d >= from && r.d <= to), total = cur.reduce((s, r) => s + r.amt, 0);
+    return [...groupBy(cur, 'cust')].map(([cust, l]) => { const s = sums(l, unit); return {cust, ...s, share: total ? s.amt / total : null, last: l.reduce((a, r) => r.d > a ? r.d : a, '')}; }).sort((a, b) => b.amt - a.amt); }});
+chooser('it-pick', {single: true, pri: true, options: () => optList('prod'), get: () => { const s = dash.data('itemSum'); return [s.status === 'ok' ? s.data[0].prod : '載入中…']; }, label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({it_prod: v})});
+dates('it-dates', ...live('it'));
+for (const [k, f] of [['amt', F.big], ['q', F.big], ['price', F.one], ['gp', F.big]]) { one('is-' + k, 'itemSum', (el, d) => { el.textContent = f(d[0][k]); }); one(`is-${k}-d`, 'itemSum', (el, d) => delta(el, d[0][k + '_r'])); }
+one('is-unit', 'itemSum', (el, d) => { el.textContent = d[0].unit; });
+one('is-gm', 'itemSum', (el, d) => { el.textContent = F.pct(d[0].gm); });
+one('is-gm-d', 'itemSum', (el, d) => delta(el, d[0].gm_d, F.pp));
+one('is-custs', 'itemSum', (el, d) => { el.textContent = F.int(d[0].custs); });
+one('it-bar', 'itemMonth', (el, d) => chart(el, {type: 'bar', xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '銷售額', color: dash.colors[0], vals: d.map((r) => r.amt)}], fmt: F.int, axis: AX.amt, label: '每月銷售額長條圖'}));
+one('it-line', 'itemMonth', (el, d) => chart(el, {xs: d.map((r) => r.month), xf: pname('m'), series: [{name: '平均單價', color: dash.colors[0], vals: d.map((r) => r.price)}, {name: '平均成本', color: dash.colors[1], vals: d.map((r) => r.ucost)}], fmt: F.one, axis: AX.price, label: '每月平均單價與平均成本折線圖'}));
+const table = (el, rows, key, cells) => el.replaceChildren(...(rows.length ? rows.map((r) => h('tr', {'data-key': r[key]}, ...cells(r).map((c) => h('td', {class: Array.isArray(c) ? c[1] : null}, Array.isArray(c) ? c[0] : c)))) : [h('tr', {}, h('td', {colspan: 12, class: 'msg'}, '這個條件下沒有交易'))]));
+one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int(r.amt), F.pct(r.share), F.one(r.q), F.one(r.price), F.int(r.gp), F.pct(r.gm), slash(r.last)]));
+
+/* ---------- 03 利益計算 ---------- */
+dash.calc('pair', {inputs: ['tx', 'info', 'opts'], title: '客戶單品近 12 個月實績', description: '所選客戶與商品截至資料截止日前 12 個月的均價、均成本與月均量，不含零元出貨。',
+  fn: (tx, info, opts) => { const p = dash.params(), cust = p.pf_cust || opts.find((o) => o.dim === 'cust')?.name, mine = tx.filter((r) => r.cust === cust && r.amt), start = addD(addY(info[0].to, -1), 1);
+    const top = (l) => [...groupBy(l, 'prod')].map(([k, v]) => [k, v.reduce((s, r) => s + r.amt, 0)]).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const prod = p.pf_prod || top(mine.filter((r) => r.d >= start)) || top(mine) || '', rows = mine.filter((r) => r.prod === prod), unit = mainUnit(rows), l = rows.filter((r) => r.d >= start), s = sums(l, unit);
+    return [{cust, prod, unit, price: s.price, ucost: s.ucost, mq: s.q / 12, lines: l.length, last: rows.reduce((a, r) => r.d > a ? r.d : a, '')}]; }});
+const pairNow = () => { const d = dash.data('pair'); return d.status === 'ok' ? d.data[0] : null; };
+chooser('pf-cust', {single: true, pri: true, options: () => optList('cust'), get: () => [pairNow()?.cust ?? '載入中…'], label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({pf_cust: v, pf_prod: null})});
+chooser('pf-prod', {single: true, pri: true, options: () => { const t = dash.data('tx'), c = pairNow()?.cust; return t.status === 'ok' ? [...groupBy(t.data.filter((r) => r.cust === c && r.amt), 'prod')].map(([k, v]) => [k, v.reduce((s, r) => s + r.amt, 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : []; }, get: () => [pairNow()?.prod || '—'], label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({pf_cust: pairNow()?.cust, pf_prod: v})});
+const PF = ['price', 'cost', 'q', 'fee', 'goal'], pfIn = (k) => Number(document.querySelector('#pf-' + k)?.value) || 0;
+const round = (v, n) => bad(v) ? '' : String(+v.toFixed(n));
+const fillPf = (r) => { for (const [k, v] of [['price', round(r.price, 2)], ['cost', round(r.ucost, 2)], ['q', round(r.mq, 1)]]) all('#pf-' + k).forEach((e) => { e.value = v; }); };
+one('pf-unit', 'pair', (el, d) => { el.textContent = d[0].unit || '—'; });
+one('pf-lines', 'pair', (el, d) => { el.textContent = F.int(d[0].lines); });
+one('pf-last', 'pair', (el, d) => { el.textContent = slash(d[0].last) || '—'; });
+const calcPf = (price, cost, q, fee) => { const u = price - cost - fee; return {price, cost, q, fee, u, gm: price ? u / price : null, sales: price * q, m: u * q, y: u * q * 12}; };
+one('pf-out', 'pair', (el, d) => {
+  const r = d[0], key = r.cust + '›' + r.prod; if (ui.pf !== key) { ui.pf = key; fillPf(r); }
+  const has = !bad(r.price), a = has ? calcPf(r.price, r.ucost, r.mq, 0) : {}, b = calcPf(pfIn('price'), pfIn('cost'), pfIn('q'), pfIn('fee')), goal = pfIn('goal') / 100;
+  const row = (t, k, f, df) => h('tr', {}, h('td', {}, t), h('td', {}, f(a[k])), h('td', {}, f(b[k])), h('td', {class: bad(a[k]) || Math.abs(b[k] - a[k]) < 5e-3 * (k === 'gm' ? .1 : 1) || k === 'cost' || k === 'fee' ? null : b[k] > a[k] ? 'up' : 'dn'}, bad(a[k]) || bad(b[k]) ? '—' : (df || ((v) => (v > 0 ? '+' : '') + f(v)))(b[k] - a[k])));
+  const extra = (t, v) => h('tr', {class: 'tot'}, h('td', {}, t), h('td', {}, ''), h('td', {}, F.two(v)), h('td', {}, bad(v) || !b.price ? '' : F.dpct(v / b.price - 1)));
+  el.replaceChildren(row('每單位售價', 'price', F.two), row('每單位成本', 'cost', F.two), row('每單位運費及其他', 'fee', F.two), row('每單位利益', 'u', F.two), row('利益率', 'gm', F.pct, F.pp), row('每月銷量', 'q', F.one), row('每月銷售額', 'sales', F.int), row('每月利益', 'm', F.int), row('每年利益', 'y', F.int),
+    extra('損益兩平售價', b.cost + b.fee), extra('達目標毛利率所需售價', goal < 1 ? (b.cost + b.fee) / (1 - goal) : null));
+});
+one('pf-sens', 'pair', (el) => el.replaceChildren(...[-.1, -.05, -.03, 0, .03, .05, .1].map((s) => { const c = calcPf(pfIn('price') * (1 + s), pfIn('cost'), pfIn('q'), pfIn('fee')); return h('tr', {class: s ? '' : 'tot'}, h('td', {}, s ? (s > 0 ? '+' : '') + Math.round(s * 100) + '%' : '目前試算'), h('td', {}, F.two(c.price)), h('td', {}, F.two(c.u)), h('td', {}, F.pct(c.gm)), h('td', {class: c.m < 0 ? 'dn' : null}, F.int(c.m))); })));
+const redoPf = () => { dash.draw('pf-out'); dash.draw('pf-sens'); };
+PF.forEach((k) => listen('#pf-' + k, 'input', redoPf));
+listen('#pf-reset', 'click', () => { const r = pairNow(); if (r) { fillPf(r); all('#pf-fee').forEach((e) => { e.value = '0'; }); redoPf(); } });
+
+/* ---------- 04 時序總覽 ---------- */
+dash.calc('trend', {inputs: ['tx', 'info'], title: '時序列總覽', description: '各日、週或月的銷售額與毛利，並列前年同期。',
+  fn: (tx, info) => { const p = dash.params(), g = p.tr_gran || 'm', {from, to} = range(info[0], p, 'tr'), ok = picker(p, 'tr'), min = info[0].from, z = () => ({amt: 0, cost: 0}), cur = new Map(), old = new Map();
+    const back = (d) => g === 'w' ? addD(d, -364) : addY(d, -1), fwd = (d) => g === 'w' ? addD(d, 364) : addY(d, 1);
+    const add = (m, k, r) => { const o = m.get(k) || z(); o.amt += r.amt; o.cost += r.cost; m.set(k, o); };
+    for (const r of tx) { if (!ok(r)) continue; if (r.d >= from && r.d <= to) add(cur, bucket(r.d, g), r); const f = fwd(r.d); if (f >= from && f <= to) add(old, bucket(f, g), r); }
+    return buckets(from, to, g).map((k) => { const c = cur.get(k) || z(), first = k.length === 7 ? k + '-01' : k, has = back(first < from ? from : first) >= min, o = has ? old.get(k) || z() : null, gp = c.amt - c.cost, gpy = o ? o.amt - o.cost : null;
+      return {p: k, amt: c.amt, gp, gm: c.amt ? gp / c.amt : null, amt_y: o ? o.amt : null, gp_y: gpy, gm_y: o && o.amt ? gpy / o.amt : null, amt_d: o ? c.amt - o.amt : null, amt_r: o && o.amt > 0 ? c.amt / o.amt - 1 : null}; }); }});
+dates('tr-dates', ...live('tr'));
+listen('#tr-gran', 'change', (e) => dash.setParams({tr_gran: e.target.value}));
+listen('#tr-m', 'change', (e) => dash.setParams({tr_m: e.target.value}));
+for (const [n, dim, t] of [['tr-cats', 'cat', '品群'], ['tr-custs', 'cust', '客戶'], ['tr-reps', 'rep', '業務']])
+  chooser(n, {pri: true, label: names(t), options: () => optList(dim), get: () => arr(dash.params()['tr_' + dim]), set: (v) => dash.setParams({['tr_' + dim]: v})});
+one('tr-line', 'trend', (el, d) => { const p = dash.params(), m = p.tr_m || 'amt'; chart(el, {xs: d.map((r) => r.p), xf: pname(p.tr_gran || 'm'), fmt: VF[m], axis: AX[m], label: `${NAME[m]}本期與前年同期折線圖`,
+  series: [{name: '前年同期', color: 'var(--cds-chart-muted,#999)', dash: '5 4', vals: d.map((r) => r[m + '_y'])}, {name: '本期' + NAME[m], color: dash.colors[0], vals: d.map((r) => r[m])}]}); });
+one('tr-body', 'trend', (el, d) => { const f = pname(dash.params().tr_gran || 'm'); table(el, d, 'p', (r) => [f(r.p, true), F.int(r.amt), F.int(r.amt_y), [F.dif(r.amt_d), signed('amt_d', r.amt_d)], [F.dpct(r.amt_r), signed('amt_r', r.amt_r)], F.int(r.gp), F.pct(r.gm), F.pct(r.gm_y)]); });
+
+/* ---------- 05 時序單品 ---------- */
+const tiPick = (p, opts) => arr(p.ti_prods).length ? p.ti_prods.slice(0, 4) : opts.filter((o) => o.dim === 'prod').slice(0, 3).map((o) => o.name);
+dash.calc('trendItem', {inputs: ['tx', 'info', 'opts'], title: '時序列單品', description: '所選商品各期的銷售額、銷量、單價與毛利。',
+  fn: (tx, info, opts) => { const p = dash.params(), g = p.ti_gran || 'm', {from, to} = range(info[0], p, 'ti', true), bs = buckets(from, to, g);
+    return tiPick(p, opts).flatMap((prod) => { const rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows), m = groupBy(rows.filter((r) => r.d >= from && r.d <= to).map((r) => ({...r, b: bucket(r.d, g)})), 'b'); return bs.map((b) => ({p: b, prod, unit, ...sums(m.get(b) || [], unit)})); }); }});
+const tiNow = () => { const o = dash.data('opts'); return o.status === 'ok' ? tiPick(dash.params(), o.data) : []; };
+chooser('ti-pick', {pri: true, max: 4, label: (s) => s.length ? `已選 ${s.length} 項 ▾` : '選擇商品 ▾', options: () => optList('prod'), get: tiNow, set: (v) => dash.setParams({ti_prods: v})});
+dates('ti-dates', ...live('ti', true));
+listen('#ti-gran', 'change', (e) => dash.setParams({ti_gran: e.target.value}));
+listen('#ti-m', 'change', (e) => dash.setParams({ti_m: e.target.value}));
+one('ti-line', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', g = [...groupBy(d, 'prod')]; chart(el, {xs: g[0] ? g[0][1].map((r) => r.p) : [], xf: pname(p.ti_gran || 'm'), fmt: VF[m], axis: AX[m], label: `商品${NAME[m]}折線圖`, series: g.map(([n, l], i) => ({name: n + (m === 'q' || m === 'price' ? `（${l[0].unit}）` : ''), color: dash.colors[i], vals: l.map((r) => r[m])}))}); });
+one('ti-head', 'trendItem', (el, d) => el.replaceChildren(h('tr', {}, h('th', {}, '期間'), ...[...groupBy(d, 'prod').keys()].map((n) => h('th', {}, n)))));
+one('ti-body', 'trendItem', (el, d) => { const p = dash.params(), m = p.ti_m || 'amt', f = pname(p.ti_gran || 'm'), g = [...groupBy(d, 'prod').values()]; el.replaceChildren(...(g[0] || []).map((r, i) => h('tr', {}, h('td', {}, f(r.p, true)), ...g.map((l) => h('td', {}, VF[m](l[i][m])))))); });
+
+/* ---------- 06 熱度表 ---------- */
+dash.calc('heat', {inputs: ['tx', 'info'], title: '月份熱度', description: '各項目逐月的銷售額、毛利或毛利率。金額以千元計。',
+  fn: (tx, info) => { const p = dash.params(), dim = p.ht_dim || 'cat', m = p.ht_m || 'amt', ms_ = buckets(info[0].from, info[0].to, 'm');
+    const val = (l) => { let a = 0, c = 0; for (const r of l) { a += r.amt; c += r.cost; } return m === 'gm' ? (a ? (a - c) / a : null) : (m === 'gp' ? a - c : a) / 1000; };
+    let g = [...groupBy(tx, dim)].map(([name, l]) => [name, l, l.reduce((s, r) => s + r.amt, 0)]).sort((a, b) => dim === 'cat' ? a[0].localeCompare(b[0]) : b[2] - a[2]);
+    if (dim === 'cust' || dim === 'prod') g = g.slice(0, 30);
+    return g.map(([name, l]) => { const b = groupBy(l.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'); return {name, total: val(l), ...Object.fromEntries(ms_.map((k) => [k, b.has(k) ? val(b.get(k)) : null]))}; }); }});
+const htMonths = (d) => d[0] ? Object.keys(d[0]).filter((k) => /^\d{4}-\d\d$/.test(k)).sort() : [];
+listen('#ht-dim', 'change', (e) => dash.setParams({ht_dim: e.target.value}));
+listen('#ht-m', 'change', (e) => dash.setParams({ht_m: e.target.value}));
+one('ht-head', 'heat', (el, d) => el.replaceChildren(h('tr', {}, h('th', {'data-field': 'name'}, '項目'), h('th', {'data-field': 'total'}, '全期間'), ...htMonths(d).map((k) => h('th', {'data-field': k}, k.slice(2).replace('-', '/'))))));
+one('ht-body', 'heat', (el, d) => { const gm = dash.params().ht_m === 'gm', f = gm ? F.pct : F.int, ks = htMonths(d), hi = gm ? .5 : Math.max(1, ...d.flatMap((r) => ks.map((k) => r[k] || 0)));
+  el.replaceChildren(...d.map((r) => h('tr', {'data-key': r.name}, h('td', {}, r.name), h('td', {}, f(r.total)), ...ks.map((k) => { const v = r[k], t = h('td', {}, bad(v) ? '' : f(v)); if (!bad(v) && v) t.style.background = `color-mix(in srgb, ${v < 0 ? 'var(--color-bad)' : '#257de0'} ${Math.round(6 + 49 * Math.sqrt(Math.min(1, Math.abs(v) / hi)))}%, transparent)`; return t; })))); });
+
+/* ---------- 換頁 ---------- */
+const go = (id, set) => { const v = all('.view'); if (!v.some((e) => e.id === id)) return; pops.forEach((c) => c()); v.forEach((e) => { e.hidden = e.id !== id; });
+  all('.nav').forEach((n) => { n.hidden = id === 'home'; }); all('.hero').forEach((e) => e.classList.toggle('mini', id !== 'home')); all('.nav button').forEach((b) => { b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (set) { dash.setLink(id); all('.hero').forEach((e) => e.scrollIntoView({block: 'start'})); } };
+listen('[data-go]', 'click', (e) => go(e.currentTarget.dataset.go, true));
+const fromHash = () => { const id = location.hash.slice(1), e = id && document.getElementById(id); go(e?.closest?.('.view')?.id || 'home'); };
+fromHash(); window.addEventListener('hashchange', fromHash);
+let was = null;
+window.addEventListener('beforeprint', () => { was ??= all('.view').find((e) => !e.hidden)?.id; all('.view').forEach((e) => { e.hidden = e.id === 'home'; }); });
+window.addEventListener('afterprint', () => { if (was) go(was); was = null; });
+
+/* 換檔案時清掉畫面上的暫存選擇 */
+window.resetView = () => { ui.open.clear(); ui.sort = null; ui.dir = -1; ui.pf = null; for (const k in ui.draft) delete ui.draft[k]; pend();
+  all('input[name=ovdim]').forEach((e) => { e.checked = e.value === 'cat'; }); all('input[name=ovbasis]').forEach((e) => { e.checked = e.value === 'sum'; });
+  for (const [k, v] of [['tr-gran', 'm'], ['tr-m', 'amt'], ['ti-gran', 'm'], ['ti-m', 'amt'], ['ht-dim', 'cat'], ['ht-m', 'amt']]) all('#' + k).forEach((e) => { e.value = v; }); };

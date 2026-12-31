@@ -1,0 +1,8 @@
+# 交易資料不可上傳
+*.xlsx
+*.xls
+*.csv
+*.tsv
+data/
+.DS_Store
+node_modules/
