@@ -1,6 +1,6 @@
 /* 依自己的資料調整這個檔案，其他程式不用改 */
 window.DASH_CONFIG = {
-  title: '一站式動態儀表板',
+  title: '交易動態儀表板',
   label: '台幣交易',
   currency: 'TWD',              // 只計算這個交易幣別
 

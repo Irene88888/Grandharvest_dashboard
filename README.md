@@ -1,4 +1,4 @@
-# 一站式動態儀表板
+# 交易動態儀表板
 
 把銷貨明細 Excel 變成互動式儀表板的純前端網頁。不需要伺服器、資料庫或安裝套件。
 
@@ -51,7 +51,6 @@
 | --- | --- |
 | `config.js` | 設定 |
 | `index.html`、`style.css`、`font.css` | 版面與樣式，色票在 `style.css` 最上方 |
-| `logo.png` | 公司標誌，要更換時用同名檔案取代 |
 | `app.js` | 計算與圖表 |
 | `reader.js` | 讀取 Excel 與 CSV |
 | `sample.js` | 產生虛構範例資料 |
