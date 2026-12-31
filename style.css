@@ -132,6 +132,10 @@ body{margin:0}
 .led span{font-size:15px;letter-spacing:.08em;color:#fff}
 .led b{font-size:clamp(24px,3.6vw,46px);line-height:1.2;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:#5fd4f3}
 .led b.none{font-size:clamp(20px,2.4vw,30px);line-height:1.84;color:#a9b3cc}
+.led .roll,.led .roll span{color:inherit;font-size:inherit;letter-spacing:inherit}
+.led{overflow:hidden}.led .roll{white-space:nowrap}
+.led .dg{display:inline-block;height:1.2em;clip-path:inset(0 -.2em);vertical-align:top}
+.led .dg span{display:block}.led .dg i{display:flex;justify-content:center;height:1.2em;color:inherit}
 .led small{font-size:13px;color:#c3cce2}
 .led i{display:block;font-style:normal;color:#ffc27a}
 /* 手機版面：只在寬度 640px 以下生效，不影響電腦與平板 */

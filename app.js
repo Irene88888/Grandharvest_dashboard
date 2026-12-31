@@ -411,8 +411,20 @@ let nowDay = '';
 one('now', 'info', (el, d) => { const tx = need(el, 'tx'); if (!tx) return; const now = nowDay = today(), end = d[0].to;
   el.replaceChildren(...[['當日', now], ['當周', bucket(now, 'w')], ['當月', now.slice(0, 7) + '-01']].map(([t, from]) => {
     const none = from > end, span = from === now ? slash(now) : `${slash(from)} 至 ${slash(now)}`;
-    return h('div', {class: 'led'}, h('span', {}, t + '銷售額'), h('b', {class: none ? 'none' : null}, none ? '尚無資料' : F.int(tx.reduce((s, r) => r.d >= from && r.d <= now ? s + r.amt : s, 0))),
-      h('small', {}, span, ...(end < now ? [h('i', {}, `資料只到 ${slash(end)}`)] : []))); })); });
+    return h('div', {class: 'led'}, h('span', {}, t + '銷售額'), ((v) => h('b', {class: none ? 'none' : null, 'data-v': v}, v))(none ? '尚無資料' : F.int(tx.reduce((s, r) => r.d >= from && r.d <= now ? s + r.amt : s, 0))),
+      h('small', {}, span, ...(end < now ? [h('i', {}, `資料只到 ${slash(end)}`)] : []))); })); requestAnimationFrame(roll); });
+/* 數字像計數器一樣滾動到定位，結束後換回一般文字；裝置設定減少動態效果時直接顯示 */
+const roll = () => all('.led b:not(.none)').forEach((b, n) => {
+  b.getAnimations({subtree: true}).forEach((a) => a.cancel()); const text = b.dataset.v; b.textContent = text;
+  if (!b.offsetParent || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  /* 每格寬度取自最後的數字，停下來時才不會跳動 */
+  const wide = [...text].map((_, i) => { const g = document.createRange(); g.setStart(b.firstChild, i); g.setEnd(b.firstChild, i + 1); return g.getBoundingClientRect().width; });
+  let k = 0; const runs = [], box = h('span', {class: 'roll', 'aria-hidden': 'true'}, ...[...text].map((c, j) => { const put = (e) => { e.style.width = wide[j] + 'px'; return e; }; if (!/\d/.test(c)) return put(h('span', {class: 'dg'}, c));
+    const col = h('span', {}, ...Array.from({length: 20}, (_, i) => h('i', {}, String(i % 10)))); runs.push([col, 10 + +c, k++]); return put(h('span', {class: 'dg'}, col)); }));
+  b.replaceChildren(box);
+  Promise.all(runs.map(([col, to, i]) => col.animate([{transform: 'translateY(0)'}, {transform: `translateY(${-to * 5}%)`}], {duration: 1100 + i * 110, delay: n * 120, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both'}).finished))
+    .then(() => { if (box.isConnected) b.textContent = text; }, () => {});
+});
 /* 頁面開著過了午夜，回到畫面時換成新的一天 */
 const newDay = () => { if (nowDay && nowDay !== today()) dash.draw('now'); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); }); setInterval(newDay, 60000);
@@ -421,7 +433,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) newD
 /* 手機選單會左右滑動，換頁後把目前頁面的按鈕移到看得到的位置 */
 const navShow = () => { if (matchMedia('(max-width:640px)').matches) all('.nav').forEach((n) => { const b = n.querySelector('[aria-current]'); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; }); };
 const go = (id, set) => { const v = all('.view'); if (!v.some((e) => e.id === id)) return; pops.forEach((c) => c()); v.forEach((e) => { e.hidden = e.id !== id; });
-  all('.nav').forEach((n) => { n.hidden = id === 'home'; }); all('.hero').forEach((e) => e.classList.toggle('mini', id !== 'home')); all('.nav button').forEach((b) => { b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); navShow(); if (set) { dash.setLink(id); all('.hero').forEach((e) => e.scrollIntoView({block: 'start'})); } };
+  all('.nav').forEach((n) => { n.hidden = id === 'home'; }); all('.hero').forEach((e) => e.classList.toggle('mini', id !== 'home')); all('.nav button').forEach((b) => { b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); navShow(); if (id === 'home') roll(); if (set) { dash.setLink(id); all('.hero').forEach((e) => e.scrollIntoView({block: 'start'})); } };
 listen('[data-go]', 'click', (e) => go(e.currentTarget.dataset.go, true));
 const fromHash = () => { const id = location.hash.slice(1), e = id && document.getElementById(id); go(e?.closest?.('.view')?.id || 'home'); };
 fromHash(); window.addEventListener('hashchange', fromHash);
