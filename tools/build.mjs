@@ -3,7 +3,7 @@
 import {pbkdf2Sync, randomBytes, createCipheriv} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
-import {cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {DOMParser} from './xml.mjs';
 
 const stop = (text) => { console.error('::error::' + text); process.exit(1); };
@@ -32,9 +32,12 @@ if (!rows.length) stop(`檔案裡沒有交易幣別為 ${C.currency} 的資料`)
 const cell = (v) => /[",\r\n]/.test(v = String(v ?? '')) ? `"${v.replaceAll('"', '""')}"` : v;
 const csv = [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((r) => r.map(cell).join(',')).join('\n');
 
+/* 固定業務名單（選填）：私人 repository 的 reps.txt，一行一位 */
+const reps = existsSync(`${EXCEL_DIR}/reps.txt`) ? [...new Set(readFileSync(`${EXCEL_DIR}/reps.txt`, 'utf8').replace(/^\ufeff/, '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean))] : [];
+
 /* 3. 加密：salt(16) + iv(12) + AES-256-GCM 密文與驗證碼 */
 const salt = randomBytes(16), iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', pbkdf2Sync(password, salt, 1e6, 32, 'sha256'), iv);
-const plain = gzipSync(JSON.stringify({updated: src.updated, csv}));
+const plain = gzipSync(JSON.stringify({updated: src.updated, csv, reps}));
 const locked = Buffer.concat([salt, iv, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
 
 /* 4. 只複製網站需要的檔案 */

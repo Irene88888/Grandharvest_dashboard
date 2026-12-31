@@ -36,7 +36,7 @@
     const enter = async (word, remember) => {
       $('unlock').disabled = true; say('開啟中…');
       try {
-        const d = await unlock(word); await show(new File([d.csv], 'data.csv'));
+        const d = await unlock(word); window.DASH_FIXED_REPS = d.reps || []; await show(new File([d.csv], 'data.csv'));
         store(sessionStorage, word); if (remember) store(localStorage, word);
         app.classList.remove('locked'); $('gate').hidden = true;
         say(`資料更新於 ${new Date(d.updated).toLocaleString('zh-TW', {dateStyle: 'medium', timeStyle: 'short', hour12: false})}，重新整理可取得最新資料。`);

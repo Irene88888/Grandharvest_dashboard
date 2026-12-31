@@ -32,7 +32,7 @@
 <div class="band sand"><svg class="fish" viewBox="0 0 420 260" aria-hidden="true"><defs><path id="fb" d="M0 9C8 0 24-1 34 7l9-7c-2 6-2 12 0 18l-9-6C24 20 8 19 0 9z"/></defs><use href="#fb" transform="translate(330 14) scale(1.6)"/><use href="#fb" transform="translate(250 50) scale(1.1)"/><use href="#fb" transform="translate(340 80) scale(1.2)"/><use href="#fb" transform="translate(180 20) scale(0.7)"/><use href="#fb" transform="translate(280 120) scale(1.6)"/><use href="#fb" transform="translate(200 100) scale(0.9)"/><use href="#fb" transform="translate(360 150) scale(0.9)"/><use href="#fb" transform="translate(230 180) scale(1)"/><use href="#fb" transform="translate(130 70) scale(0.6)"/></svg>
 <h2 class="sec">時序模組</h2>
 <div class="cards">
-<button class="card" data-go="trend"><span class="no">4</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="20" r="14"/><path d="M24 11v9l6 4"/><path class="c" d="M4 39c4-4 7-4 10 0s6 4 10 0 6-4 10 0 6 4 10 0M10 45c3-2 5-2 7 0"/></svg></span><b>時序列分析(總覽)</b><small>日、週、月走勢與前年比較</small><span class="enter">進入</span></button>
+<button class="card" data-go="trend"><span class="no">4</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="20" r="14"/><path d="M24 11v9l6 4"/><path class="c" d="M4 39c4-4 7-4 10 0s6 4 10 0 6-4 10 0 6 4 10 0M10 45c3-2 5-2 7 0"/></svg></span><b>時序列分析(總覽)</b><small>日、週、月走勢與同期比較</small><span class="enter">進入</span></button>
 <button class="card deep" data-go="trend-item"><span class="no">5</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 6v34h34"/><path d="M12 32l8-9 7 5 12-15"/><path class="c" d="M12 20l8-7 8 7 11 6"/><circle class="f" cx="20" cy="13" r="2.200"/><circle class="f" cx="28" cy="20" r="2.200"/></svg></span><b>時序列分析(單品)</b><small>多商品走勢對照</small><span class="enter">進入</span></button>
 <button class="card" data-go="heat"><span class="no">6</span><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 10h34v31H7zM7 18h34M15 5v9M33 5v9"/><path class="f" d="M12 23h6v6h-6zM30 23h6v6h-6zM21 32h6v6h-6z"/><path class="c" d="M21 23h6v6h-6zM12 32h6v6h-6zM30 32h6v6h-6z"/></svg></span><b>月份熱度表</b><small>各品群、客戶逐月消長</small><span class="enter">進入</span></button>
 </div>
@@ -42,9 +42,9 @@
 <section class="view fs-m" id="overview" hidden>
 <div class="top"><h2 class="h">基礎分析_總覽</h2>
 <div class="chips push">
-<div class="chip"><span>銷售額(前年比)</span><b data-draw="k-amt">—</b> <span class="d" data-draw="k-amt-d"></span></div>
-<div class="chip"><span>毛利(前年比)</span><b data-draw="k-gp">—</b> <span class="d" data-draw="k-gp-d"></span></div>
-<div class="chip"><span>毛利率(前年差)</span><b data-draw="k-gm">—</b> <span class="d" data-draw="k-gm-d"></span></div></div></div>
+<div class="chip"><span>銷售額(<span data-draw="yn-ov">去年</span>比)</span><b data-draw="k-amt">—</b> <span class="d" data-draw="k-amt-d"></span></div>
+<div class="chip"><span>毛利(<span data-draw="yn-ov">去年</span>比)</span><b data-draw="k-gp">—</b> <span class="d" data-draw="k-gp-d"></span></div>
+<div class="chip"><span>毛利率(<span data-draw="yn-ov">去年</span>差)</span><b data-draw="k-gm">—</b> <span class="d" data-draw="k-gm-d"></span></div></div></div>
 <p class="lead">查詢期間 <b data-draw="ov-range">—</b>，銷售額最高的是<b data-draw="ov-top">—</b>，佔 <b data-draw="ov-top-s">—</b>。</p>
 <div class="top"><button class="btn" id="ov-fold" aria-expanded="true" aria-controls="ov-filters">收合／展開篩選器</button>
 <label class="fld push"><span class="lb">字體大小</span><select class="dash-select" id="ov-fs"><option value="s">小</option><option value="m" selected>中</option><option value="l">大</option></select></label></div>
@@ -57,7 +57,7 @@
 <p class="note" id="ov-pending" role="status" hidden>條件已變更，按「查詢」更新表格。</p>
 </div>
 <div class="tw tall"><table class="t" id="ov-table"><thead data-draw="ov-head"></thead><tbody data-draw="ov-body"></tbody></table></div>
-<p class="note">點品群、客戶或業務名稱可展開明細，點欄位標題可排序。前期為緊接在前、天數相同的期間；前年為去年同日期。比較期早於資料起始日時顯示「—」。日均以日曆天數計算。</p>
+<p class="note">點品群、客戶或業務名稱可展開明細，點欄位標題可排序。前期為緊接在前、天數相同的期間；<span data-draw="yn-ov">去年</span>指前一年的同一段日期。比較期早於資料起始日時顯示「—」。日均以日曆天數計算。</p>
 <p class="note">銷售額為本幣金額，已扣銷退；毛利為銷售額減成本，包含零元出貨（如樣品、內部領用）的成本。品群依產品名稱自動歸類。</p>
 </section>
 
@@ -71,7 +71,7 @@
 <div class="chip"><span>毛利</span><b data-draw="is-gp">—</b> <span class="d" data-draw="is-gp-d"></span></div>
 <div class="chip"><span>毛利率</span><b data-draw="is-gm">—</b> <span class="d" data-draw="is-gm-d"></span></div>
 <div class="chip"><span>購買客戶數</span><b data-draw="is-custs">—</b></div></div>
-<p class="note">括號內為前年同期比較。平均單價不含零元出貨。</p>
+<p class="note">括號內為<span data-draw="yn-it">去年</span>同期比較。平均單價不含零元出貨。</p>
 <div class="grid2"><div class="box" id="it-c1"><h3>每月銷售額</h3><div class="ch" data-draw="it-bar"></div></div>
 <div class="box" id="it-c2"><h3>每月平均單價與平均成本</h3><div class="ch" data-draw="it-line"></div></div></div>
 <h3 class="sec">購買客戶</h3>
@@ -82,8 +82,8 @@
 <h2 class="h">業務業績分析</h2>
 <p class="lead">查詢期間 <b data-draw="rp-range">—</b>，列入排名的業務共 <b data-draw="rp-n">—</b> 位。</p>
 <div class="filters"><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="rp-dates"></span></div></div>
-<div class="tw tall"><table class="t"><thead><tr><th>業務</th><th>銷售額</th><th>佔比</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率前年差</th><th>客戶數</th><th>單據數</th></tr></thead><tbody data-draw="rp-body"></tbody></table></div>
-<p class="note">點業務名稱，下方會顯示這位業務的明細。資料最新年度沒有交易的業務不列入排名，但仍計入合計。前年為去年同日期，早於資料起始日時顯示「—」。</p>
+<div class="tw tall"><table class="t"><thead><tr><th>業務</th><th>銷售額</th><th>佔比</th><th><span data-draw="yn-rp">去年</span>銷售額</th><th><span data-draw="yn-rp">去年</span>差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率<span data-draw="yn-rp">去年</span>差</th><th>客戶數</th><th>單據數</th></tr></thead><tbody data-draw="rp-body"></tbody></table></div>
+<p class="note">點業務名稱，下方會顯示這位業務的明細。固定業務沒有交易也會列出；其他業務在資料最新年度沒有交易就不列入，但仍計入合計。<span data-draw="yn-rp">去年</span>指前一年的同一段日期，早於資料起始日時顯示「—」。</p>
 <h3 class="sec">個人明細</h3>
 <div class="filters"><div class="fld"><span class="lb">業務</span><span data-draw="rp-pick"></span></div><label class="fld"><span class="lb">走勢圖量值</span><select class="dash-select" id="rp-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
 <div class="chips">
@@ -93,12 +93,12 @@
 <div class="chip"><span>客戶數</span><b data-draw="ro-custs">—</b> <span class="d" data-draw="ro-custs-d"></span></div>
 <div class="chip"><span>品項數</span><b data-draw="ro-prods">—</b></div>
 <div class="chip"><span>平均每單金額</span><b data-draw="ro-avg">—</b></div></div>
-<p class="note">括號內為前年同期比較。</p>
-<div class="box ro-c"><h3>每月走勢與前年同期</h3><div class="ch" data-draw="ro-line"></div></div>
+<p class="note">括號內為<span data-draw="yn-rp">去年</span>同期比較。</p>
+<div class="box ro-c"><h3>每月走勢與<span data-draw="yn-rp">去年</span>同期</h3><div class="ch" data-draw="ro-line"></div></div>
 <h3 class="sec">客戶</h3>
-<div class="tw tall"><table class="t"><thead><tr><th>客戶</th><th>銷售額</th><th>佔比</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率前年差</th></tr></thead><tbody data-draw="ro-cust"></tbody></table></div>
+<div class="tw tall"><table class="t"><thead><tr><th>客戶</th><th>銷售額</th><th>佔比</th><th><span data-draw="yn-rp">去年</span>銷售額</th><th><span data-draw="yn-rp">去年</span>差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率<span data-draw="yn-rp">去年</span>差</th></tr></thead><tbody data-draw="ro-cust"></tbody></table></div>
 <h3 class="sec">商品</h3>
-<div class="tw tall"><table class="t"><thead><tr><th>商品</th><th>銷售額</th><th>佔比</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率前年差</th></tr></thead><tbody data-draw="ro-prod"></tbody></table></div>
+<div class="tw tall"><table class="t"><thead><tr><th>商品</th><th>銷售額</th><th>佔比</th><th><span data-draw="yn-rp">去年</span>銷售額</th><th><span data-draw="yn-rp">去年</span>差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率<span data-draw="yn-rp">去年</span>差</th></tr></thead><tbody data-draw="ro-prod"></tbody></table></div>
 </section>
 
 <section class="view" id="trend" hidden>
@@ -107,9 +107,9 @@
 <label class="fld"><span class="lb">週期</span><select class="dash-select" id="tr-gran"><option value="d">日</option><option value="w">週</option><option value="m" selected>月</option></select></label>
 <label class="fld"><span class="lb">量值</span><select class="dash-select" id="tr-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label>
 <div class="fld"><span data-draw="tr-cats"></span><span data-draw="tr-custs"></span><span data-draw="tr-reps"></span></div></div>
-<div class="box" id="tr-c"><h3>本期與前年同期走勢</h3><div class="ch" data-draw="tr-line"></div></div>
-<div class="tw tall"><table class="t"><thead><tr><th>期間</th><th>銷售額</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>前年毛利率</th></tr></thead><tbody data-draw="tr-body"></tbody></table></div>
-<p class="note">以週檢視時，前年同期往前推 52 週，讓星期對齊；週以星期一的日期表示。</p>
+<div class="box" id="tr-c"><h3>本期與<span data-draw="yn-tr">去年</span>同期走勢</h3><div class="ch" data-draw="tr-line"></div></div>
+<div class="tw tall"><table class="t"><thead><tr><th>期間</th><th>銷售額</th><th><span data-draw="yn-tr">去年</span>銷售額</th><th><span data-draw="yn-tr">去年</span>差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th><span data-draw="yn-tr">去年</span>毛利率</th></tr></thead><tbody data-draw="tr-body"></tbody></table></div>
+<p class="note">以週檢視時，<span data-draw="yn-tr">去年</span>同期往前推 52 週，讓星期對齊；週以星期一的日期表示。</p>
 </section>
 
 <section class="view" id="trend-item" hidden>
