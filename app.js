@@ -406,13 +406,13 @@ one('ht-body', 'heat', (el, d) => {
 listen('#ht-by', 'change', (e) => dash.setParams({ht_by: e.target.value}));
 
 /* ---------- 首頁數字看板 ---------- */
-/* 當日、當周、當月銷售額，以今天（台灣時間）為準；期間起點晚於資料截止日時寫「尚無資料」，不寫 0 */
+/* 當日、昨日、當周、當月銷售額，以今天（台灣時間）為準；期間起點晚於資料截止日時寫「尚無資料」，不寫 0 */
 let nowDay = '';
 one('now', 'info', (el, d) => { const tx = need(el, 'tx'); if (!tx) return; const now = nowDay = today(), end = d[0].to;
-  el.replaceChildren(...[['當日', now], ['當周', bucket(now, 'w')], ['當月', now.slice(0, 7) + '-01']].map(([t, from]) => {
-    const none = from > end, span = from === now ? slash(now) : `${slash(from)} 至 ${slash(now)}`;
-    return h('div', {class: 'led'}, h('span', {}, t + '銷售額'), ((v) => h('b', {class: none ? 'none' : null, 'data-v': v}, v))(none ? '尚無資料' : F.int(tx.reduce((s, r) => r.d >= from && r.d <= now ? s + r.amt : s, 0))),
-      h('small', {}, span, ...(end < now ? [h('i', {}, `資料只到 ${slash(end)}`)] : []))); })); requestAnimationFrame(roll); });
+  el.replaceChildren(...[['當日', now], ['昨日', addD(now, -1), addD(now, -1)], ['當周', bucket(now, 'w')], ['當月', now.slice(0, 7) + '-01']].map(([t, from, to = now]) => {
+    const none = from > end, span = from === to ? slash(to) : `${slash(from)} 至 ${slash(to)}`;
+    return h('div', {class: 'led'}, h('span', {}, t + '銷售額'), ((v) => h('b', {class: none ? 'none' : null, 'data-v': v}, v))(none ? '尚無資料' : F.int(tx.reduce((s, r) => r.d >= from && r.d <= to ? s + r.amt : s, 0))),
+      h('small', {}, span, ...(end < to ? [h('i', {}, `資料只到 ${slash(end)}`)] : []))); })); requestAnimationFrame(roll); });
 /* 數字像計數器一樣滾動到定位，結束後換回一般文字；裝置設定減少動態效果時直接顯示 */
 const roll = () => all('.led b:not(.none)').forEach((b, n) => {
   b.getAnimations({subtree: true}).forEach((a) => a.cancel()); const text = b.dataset.v; b.textContent = text;
