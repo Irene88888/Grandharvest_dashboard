@@ -326,7 +326,8 @@ const versus = (cur, old) => { const m = measure(cur, 1), y = old && measure(old
     gm_d: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null, custs_d: y ? m.custs - y.custs : null}; };
 const versusBy = (cur, old, k) => { const a = groupBy(cur, k), b = groupBy(old || [], k), all_ = cur.reduce((s, r) => s + r.amt, 0);
   return [...new Set([...a.keys(), ...b.keys()])].map((name) => { const v = versus(a.get(name) || [], old && (b.get(name) || [])); return {name, ...v, share: all_ ? v.amt / all_ : null}; }).sort((x, y) => y.amt - x.amt); };
-dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0].from); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep')]; }});
+/* 資料最新年度沒有交易的業務不列入排名，但仍計入合計 */
+dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const y = info[0].to.slice(0, 4), on = new Set(tx.filter((r) => r.d.startsWith(y)).map((r) => r.rep)), [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0].from); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep').filter((r) => on.has(r.name))]; }});
 const repOf = (p, reps) => reps.some((r) => r.name === p.rp_rep) ? p.rp_rep : reps[1]?.name;
 dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0].from), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
   return {rep, sum: versus(cur, old), cust: versusBy(cur, old, 'cust'), prod: versusBy(cur, old, 'prod'), month: buckets(rg.from, rg.to, 'm').map((k) => ({p: k, ...versus(m.get(k) || [], old && (y.get(k) || []))}))}; }});
@@ -334,17 +335,7 @@ const repSet = (v) => dash.setParams({rp_rep: v});
 dates('rp-dates', ...live('rp'));
 listen('#rp-m', 'change', (e) => dash.setParams({rp_m: e.target.value}));
 one('rp-range', 'info', (el, d) => { const r = range(d[0], dash.params(), 'rp'); el.textContent = slash(r.from) + ' 至 ' + slash(r.to); });
-one('rp-n', 'reps', (el, d) => { el.textContent = F.int(d.slice(1).filter((r) => r.docs).length); });
-one('rp-top', 'reps', (el, d) => { el.textContent = d[1]?.name ?? '—'; });
-one('rp-top-s', 'reps', (el, d) => { el.textContent = F.pct(d[1]?.share); });
-one('rp-bars', 'reps', (el, d) => {
-  const k = dash.params().rp_m || 'amt', rows = d.slice(1).filter((r) => !bad(r[k]) || !bad(r[k + '_y'])).sort((a, b) => (bad(b[k]) ? -Infinity : b[k]) - (bad(a[k]) ? -Infinity : a[k])), now = dash.data('repOne').data?.rep, f = k === 'gm' ? F.pct : F.big;
-  if (!rows.length) { el.replaceChildren(h('div', {class: 'msg'}, '這個條件下沒有交易')); return; }
-  const v = rows.flatMap((r) => [r[k], r[k + '_y']]).filter((x) => !bad(x)), lo = Math.min(0, ...v), hi = Math.max(0, ...v) || 1, at = (x) => (x - lo) / (hi - lo) * 100, has = rows.some((r) => !bad(r[k + '_y']));
-  const bar = (x, cls) => { if (bad(x) || !x) return null; const i = h('i', {class: cls}); i.style.left = Math.min(at(x), at(0)) + '%'; i.style.width = Math.abs(at(x) - at(0)) + '%'; return i; };
-  el.replaceChildren(h('div', {class: 'lg'}, h('span', {}, h('i', {class: 'k1'}), '本期'), has ? h('span', {}, h('i', {class: 'k2'}), '前年同期') : null), h('div', {class: 'hb'}, ...rows.map((r) => h('button', {type: 'button', 'aria-pressed': String(r.name === now), title: `${r.name}　本期 ${f(r[k])}　前年同期 ${f(r[k + '_y'])}`, onclick: () => repSet(r.name)},
-    h('span', {class: 'hn'}, r.name), h('span', {class: 'hp'}, bar(r[k], 'b1'), has ? bar(r[k + '_y'], 'b2') : null), h('span', {class: 'hv'}, f(r[k]))))));
-});
+one('rp-n', 'reps', (el, d) => { el.textContent = F.int(d.length - 1); });
 const cellsOf = (r) => [F.int(r.amt), F.pct(r.share), F.int(r.amt_y), [F.dif(r.amt_d), signed('amt_d', r.amt_d)], [F.dpct(r.amt_r), signed('amt_r', r.amt_r)], F.int(r.gp), F.pct(r.gm), [F.pp(r.gm_d), signed('gm_d', r.gm_d)]];
 one('rp-body', 'reps', (el, d) => { const now = dash.data('repOne').data?.rep;
   el.replaceChildren(...d.map((r, i) => h('tr', {class: !i ? 'tot' : r.name === now ? 'on' : null}, h('td', {}, i ? h('button', {class: 'ln', 'aria-pressed': String(r.name === now), onclick: () => repSet(r.name)}, `${i}. ${r.name}`) : r.name),

@@ -80,14 +80,12 @@
 
 <section class="view" id="rep" hidden>
 <h2 class="h">業務業績分析</h2>
-<p class="lead">查詢期間 <b data-draw="rp-range">—</b>，共 <b data-draw="rp-n">—</b> 位業務有交易，銷售額最高的是 <b data-draw="rp-top">—</b>，佔 <b data-draw="rp-top-s">—</b>。</p>
-<div class="filters"><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="rp-dates"></span></div>
-<label class="fld"><span class="lb">圖表量值</span><select class="dash-select" id="rp-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
-<div class="box"><h3>業務排名</h3><div data-draw="rp-bars"></div></div>
+<p class="lead">查詢期間 <b data-draw="rp-range">—</b>，列入排名的業務共 <b data-draw="rp-n">—</b> 位。</p>
+<div class="filters"><div class="fld"><span class="lb">日期</span><span class="fld" data-draw="rp-dates"></span></div></div>
 <div class="tw tall"><table class="t"><thead><tr><th>業務</th><th>銷售額</th><th>佔比</th><th>前年銷售額</th><th>前年差</th><th>成長率</th><th>毛利</th><th>毛利率</th><th>毛利率前年差</th><th>客戶數</th><th>單據數</th></tr></thead><tbody data-draw="rp-body"></tbody></table></div>
-<p class="note">點業務名稱，下方會顯示這位業務的明細。前年為去年同日期，早於資料起始日時顯示「—」。</p>
+<p class="note">點業務名稱，下方會顯示這位業務的明細。資料最新年度沒有交易的業務不列入排名，但仍計入合計。前年為去年同日期，早於資料起始日時顯示「—」。</p>
 <h3 class="sec">個人明細</h3>
-<div class="filters"><div class="fld"><span class="lb">業務</span><span data-draw="rp-pick"></span></div></div>
+<div class="filters"><div class="fld"><span class="lb">業務</span><span data-draw="rp-pick"></span></div><label class="fld"><span class="lb">走勢圖量值</span><select class="dash-select" id="rp-m"><option value="amt">銷售額</option><option value="gp">毛利</option><option value="gm">毛利率</option></select></label></div>
 <div class="chips">
 <div class="chip"><span>銷售額</span><b data-draw="ro-amt">—</b> <span class="d" data-draw="ro-amt-d"></span></div>
 <div class="chip"><span>毛利</span><b data-draw="ro-gp">—</b> <span class="d" data-draw="ro-gp-d"></span></div>
