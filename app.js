@@ -110,7 +110,7 @@ dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', desc
     const total = cur.reduce((s, r) => s + r.amt, 0) / days;
     const line = (key, name, level, parent, c, a, b) => {
       const m = measure(c || [], days), pv = prev && measure(a || [], days), y = year && measure(b || [], days);
-      return {key, name, level, parent, ...m, share: total ? m.amt / total : null, amt_pd: pv ? m.amt - pv.amt : null, amt_yd: y ? m.amt - y.amt : null,
+      return {key, name, level, parent, ...m, share: total > 0 ? m.amt / total : null, amt_pd: pv ? m.amt - pv.amt : null, amt_yd: y ? m.amt - y.amt : null,
         amt_yp: y && y.amt > 0 ? m.amt / y.amt - 1 : null, gp_yd: y ? m.gp - y.gp : null, gp_yp: y && y.gp > 0 ? m.gp / y.gp - 1 : null,
         gm_yd: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null};
     };
@@ -172,10 +172,7 @@ one('k-gp', 'overview', (el, d) => { el.textContent = F.big(d[0].gp); });
 one('k-gp-d', 'overview', (el, d) => delta(el, d[0].gp_yp));
 one('k-gm', 'overview', (el, d) => { el.textContent = F.pct(d[0].gm); });
 one('k-gm-d', 'overview', (el, d) => delta(el, d[0].gm_yd, F.pp));
-const best = (d) => d.filter((r) => r.level === 1).reduce((a, b) => !a || b.amt > a.amt ? b : a, null);
 one('ov-range', 'info', (el, d) => { const r = range(d[0], dash.params(), 'ov'); el.textContent = slash(r.from) + ' 至 ' + slash(r.to); });
-one('ov-top', 'overview', (el, d) => { el.textContent = best(d)?.name.replace(/^\d\d(?=\D)/, '') ?? '—'; });
-one('ov-top-s', 'overview', (el, d) => { el.textContent = F.pct(best(d)?.share); });
 
 /* ---------- 控制項 ---------- */
 /* 日期：起始、截止，加上以今天（台灣時間）為基準的快速按鈕 */
@@ -310,7 +307,7 @@ dash.calc('itemMonth', {inputs: ['tx', 'info', 'opts'], title: '單品逐月', d
     return buckets(from, to, 'm').map((k) => ({month: k, ...sums(m.get(k) || [])})); }});
 dash.calc('itemCust', {inputs: ['tx', 'info', 'opts'], title: '單品購買客戶', description: '所選商品在查詢期間各客戶的購買情形。',
   fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), cur = rows.filter((r) => r.d >= from && r.d <= to), total = cur.reduce((s, r) => s + r.amt, 0);
-    return [...groupBy(cur, 'cust')].map(([cust, l]) => { const s = sums(l); return {cust, ...s, share: total ? s.amt / total : null, last: l.reduce((a, r) => r.d > a ? r.d : a, '')}; }).sort((a, b) => b.amt - a.amt); }});
+    return [...groupBy(cur, 'cust')].map(([cust, l]) => { const s = sums(l); return {cust, ...s, share: total > 0 ? s.amt / total : null, last: l.reduce((a, r) => r.d > a ? r.d : a, '')}; }).sort((a, b) => b.amt - a.amt); }});
 chooser('it-pick', {single: true, pri: true, options: () => optList('prod'), get: () => { const s = dash.data('itemSum'); return [s.status === 'ok' ? s.data[0].prod : '載入中…']; }, label: (s) => s[0] + ' ▾', set: (v) => dash.setParams({it_prod: v})});
 dates('it-dates', ...live('it'));
 for (const [k, f] of [['amt', F.big], ['gp', F.big]]) { one('is-' + k, 'itemSum', (el, d) => { el.textContent = f(d[0][k]); }); one(`is-${k}-d`, 'itemSum', (el, d) => delta(el, d[0][k + '_r'])); }
@@ -328,9 +325,9 @@ const versus = (cur, old) => { const m = measure(cur, 1), y = old && measure(old
   return {...m, amt_y: y ? y.amt : null, amt_d: y ? m.amt - y.amt : null, amt_r: y && y.amt > 0 ? m.amt / y.amt - 1 : null, gp_y: y ? y.gp : null, gp_r: y && y.gp > 0 ? m.gp / y.gp - 1 : null, gm_y: y ? y.gm : null,
     gm_d: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null, custs_d: y ? m.custs - y.custs : null}; };
 const versusBy = (cur, old, k, always = []) => { const a = groupBy(cur, k), b = groupBy(old || [], k), all_ = cur.reduce((s, r) => s + r.amt, 0);
-  return [...new Set([...a.keys(), ...b.keys(), ...always])].map((name) => { const v = versus(a.get(name) || [], old && (b.get(name) || [])); return {name, ...v, share: all_ ? v.amt / all_ : null}; }).sort((x, y) => y.amt - x.amt); };
+  return [...new Set([...a.keys(), ...b.keys(), ...always])].map((name) => { const v = versus(a.get(name) || [], old && (b.get(name) || [])); return {name, ...v, share: all_ > 0 ? v.amt / all_ : null}; }).sort((x, y) => y.amt - x.amt); };
 /* 固定業務一律列出；其他業務在資料最新年度沒有交易就不列入，但仍計入合計 */
-dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const y = info[0].to.slice(0, 4), on = new Set([...fixedReps(), ...tx.filter((r) => r.d.startsWith(y)).map((r) => r.rep)]), [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0]); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep', fixedReps()).filter((r) => on.has(r.name))]; }});
+dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const y = info[0].to.slice(0, 4), on = new Set([...fixedReps(), ...tx.filter((r) => r.d.startsWith(y)).map((r) => r.rep)]), [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0]); return [{name: '合計', ...versus(cur, old), share: cur.reduce((s, r) => s + r.amt, 0) > 0 ? 1 : null}, ...versusBy(cur, old, 'rep', fixedReps()).filter((r) => on.has(r.name))]; }});
 const repOf = (p, reps) => reps.some((r) => r.name === p.rp_rep) ? p.rp_rep : reps[1]?.name;
 dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0]), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
   return {rep, sum: versus(cur, old), cust: versusBy(cur, old, 'cust'), prod: versusBy(cur, old, 'prod'), month: buckets(rg.from, rg.to, 'm').map((k) => ({p: k, ...versus(m.get(k) || [], old && (y.get(k) || []))}))}; }});
