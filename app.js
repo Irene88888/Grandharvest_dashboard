@@ -67,7 +67,11 @@ dash.calc('opts', {inputs: ['tx'], title: '篩選選項', description: '各維�
 const optList = (dim) => { const o = dash.data('opts'); return o.status === 'ok' ? o.data.filter((x) => x.dim === dim).map((x) => x.name) : []; };
 
 /* 期間：未設定時從最新年度 1/1（full 為全部期間）到資料截止日 */
-const range = (info, p, k, full) => ({from: p[k + '_from'] || (full ? info.from : info.to.slice(0, 4) + '-01-01'), to: p[k + '_to'] || info.to});
+const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+const chosen = (info, p, k, full) => ({from: p[k + '_from'] || (full ? info.from : info.to.slice(0, 4) + '-01-01'), to: p[k + '_to'] || info.to});
+/* 截止日晚於資料時只算到資料截止日，前年同期才會是相同天數；整段都晚於資料時維持原樣，結果為空 */
+const clip = ({from, to}, info) => ({from, to: to > info.to && from <= info.to ? info.to : to});
+const range = (info, p, k, full) => clip(chosen(info, p, k, full), info);
 const picker = (p, k) => { const c = arr(p[k + '_cat']), u = arr(p[k + '_cust']), r = arr(p[k + '_rep']);
   return (x) => (!c.length || c.includes(x.cat)) && (!u.length || u.includes(x.cust)) && (!r.length || r.includes(x.rep)); };
 
@@ -97,7 +101,7 @@ dash.calc('overview', {inputs: ['tx', 'info'], title: '基礎分析總覽', desc
     const len = (ms(to) - ms(from)) / DAY + 1, days = p.ov_basis === 'day' ? len : 1, min = info[0].from;
     const pf = addD(from, -len), pt = addD(from, -1), yf = addY(from, -1), yt = addY(to, -1);
     const rows = tx.filter(ok), cut = (a, b) => rows.filter((r) => r.d >= a && r.d <= b);
-    const cur = cut(from, to), prev = pf >= min ? cut(pf, pt) : null, year = yf >= min ? cut(yf, yt) : null;
+    const cur = cut(from, to), known = from <= info[0].to, prev = known && pf >= min ? cut(pf, pt) : null, year = known && yf >= min ? cut(yf, yt) : null;
     const total = cur.reduce((s, r) => s + r.amt, 0) / days;
     const line = (key, name, level, parent, c, a, b) => {
       const m = measure(c || [], days), pv = prev && measure(a || [], days), y = year && measure(b || [], days);
@@ -124,7 +128,7 @@ const MEAS = [
   ['ret', '銷退金額', '實績', 'int'], ['free', '零元出貨成本', '實績', 'int']];
 const MDEF = ['amt', 'amt_pd', 'amt_yd', 'share', 'gp', 'gp_yd', 'gm', 'gm_yd', 'q_kg', 'q_tail'];
 const DIMN = {cat: '品群', cust: '客戶', rep: '業務'};
-const ui = {open: new Set(), sort: null, dir: -1, draft: {}};
+const ui = {open: new Set(), sort: null, dir: -1, draft: {}, quick: {}};
 const cols = () => { const s = dash.params().ov_meas; const l = arr(s).length ? s : MDEF; return MEAS.filter((m) => l.includes(m[0])); };
 const signed = (k, v) => /_(pd|yd|yp|d|r)$/.test(k) && !bad(v) && v ? (v > 0 ? 'up' : 'dn') : null;
 const sortBy = (k) => { if (ui.sort === k) { if (ui.dir > 0 && k !== 'name') { ui.sort = null; ui.dir = -1; } else ui.dir = -ui.dir; } else { ui.sort = k; ui.dir = k === 'name' ? 1 : -1; } dash.draw('ov-head'); dash.draw('ov-body'); };
@@ -168,22 +172,23 @@ one('ov-top', 'overview', (el, d) => { el.textContent = best(d)?.name.replace(/^
 one('ov-top-s', 'overview', (el, d) => { el.textContent = F.pct(best(d)?.share); });
 
 /* ---------- 控制項 ---------- */
-/* 日期：起始、截止，加上以資料最新日期為基準的快速按鈕 */
+/* 日期：起始、截止，加上以今天（台灣時間）為基準的快速按鈕 */
 const dates = (name, get, set) => dash.draw(name, (el) => {
   const i = need(el, 'info'); if (!i) return;
   if (el.contains(document.activeElement) && document.activeElement.type === 'date') return;
-  const {from: min, to: max} = i[0], cur = get(i[0]), fit = (d) => d < min ? min : d > max ? max : d;
+  const {from: min, to: end} = i[0], now = today(), max = now > end ? now : end, cur = get(i[0]), fit = (d) => d < min ? min : d > max ? max : d;
   const put = (from, to) => { from = fit(from); to = fit(to); if (from > to) [from, to] = [to, from]; set(from, to); el.replaceChildren(); dash.draw(name); };
   const inp = (lab, v, fn) => {
     const e = h('input', {type: 'date', 'aria-label': lab, min, max, value: v, onchange: () => { if (e.value && e.validity.valid) { const x = e.value; e.blur(); fn(x); } }, onblur: () => { if (!e.value || !e.validity.valid) e.value = v; }});
     return h('label', {class: 'fld'}, lab, e);
   };
-  const quick = [['當日', max, max], ['前日', addD(max, -1), addD(max, -1)], ['當周', bucket(max, 'w'), max], ['當月', max.slice(0, 7) + '-01', max], ['當年', max.slice(0, 4) + '-01-01', max]].map(([t, a, b]) => [t, fit(a), fit(b)]);
-  const hit = quick.find(([, a, b]) => a === cur.from && b === cur.to)?.[0];
+  const quick = [['當日', now, now], ['前日', addD(now, -1), addD(now, -1)], ['當周', bucket(now, 'w'), now], ['當月', now.slice(0, 7) + '-01', now], ['當年', now.slice(0, 4) + '-01-01', now]].map(([t, a, b]) => [t, fit(a), fit(b)]);
+  const c = clip(cur, i[0]), same = quick.filter(([, a, b]) => { const q = clip({from: a, to: b}, i[0]); return q.from === c.from && q.to === c.to; }).map((q) => q[0]), hit = same.includes(ui.quick[name]) ? ui.quick[name] : same[0];
+  const tell = cur.to <= end ? null : cur.from > end ? `這段期間還沒有資料，目前資料只到 ${slash(end)}。` : `資料只到 ${slash(end)}，統計與前年比較都算到這一天。`;
   el.replaceChildren(inp('起始', cur.from, (v) => put(v, cur.to)), inp('截止', cur.to, (v) => put(cur.from, v)),
-    h('span', {class: 'presets'}, ...quick.map(([t, a, b]) => h('button', {type: 'button', 'aria-pressed': String(t === hit), title: a === b ? slash(a) : `${slash(a)} 至 ${slash(b)}`, onclick: () => put(a, b)}, t))));
+    h('span', {class: 'presets'}, ...quick.map(([t, a, b]) => h('button', {type: 'button', 'aria-pressed': String(t === hit), title: a === b ? slash(a) : `${slash(a)} 至 ${slash(b)}`, onclick: () => { ui.quick[name] = t; put(a, b); }}, t))), tell && h('span', {class: 'tell', role: 'status'}, tell));
 });
-const live = (k, full) => [(info) => range(info, dash.params(), k, full), (from, to) => dash.setParams({[k + '_from']: from, [k + '_to']: to})];
+const live = (k, full) => [(info) => chosen(info, dash.params(), k, full), (from, to) => dash.setParams({[k + '_from']: from, [k + '_to']: to})];
 
 /* 下拉清單：可搜尋，單選或複選 */
 const pops = new Set();
@@ -218,7 +223,7 @@ const names = (what) => (s) => s.length ? `${what}：${s.length === 1 ? s[0] : '
 const D = ui.draft, ovGet = (k, dflt) => k in D ? D[k] : dash.params()[k] ?? dflt;
 const pend = () => all('#ov-pending').forEach((e) => { e.hidden = !Object.keys(D).length; });
 const ovSet = (o) => { Object.assign(D, o); pend(); };
-dates('ov-dates', (i) => { const p = {...dash.params(), ...D}; return range(i, p, 'ov'); }, (a, b) => ovSet({ov_from: a, ov_to: b}));
+dates('ov-dates', (i) => { const p = {...dash.params(), ...D}; return chosen(i, p, 'ov'); }, (a, b) => ovSet({ov_from: a, ov_to: b}));
 chooser('ov-measures', {pri: true, label: (s) => `量值選擇（${s.length || MDEF.length}/${MEAS.length} 項）`, options: () => MEAS.map((m) => [m[0], m[1] + (m[2] === '實績' ? '' : ' ' + m[2])]), get: () => { const v = arr(ovGet('ov_meas')); return v.length ? v : MDEF; }, set: (v) => ovSet({ov_meas: v})});
 for (const [n, dim, t] of [['ov-cats', 'cat', '品群'], ['ov-custs', 'cust', '客戶'], ['ov-reps', 'rep', '業務']])
   chooser(n, {pri: true, label: names(t), options: () => optList(dim), get: () => arr(ovGet('ov_' + dim)), set: (v) => ovSet({['ov_' + dim]: v})});
@@ -293,7 +298,7 @@ const sums = (rows, unit) => { let amt = 0, cost = 0, q = 0, pa = 0, pq = 0, pc 
 const mainUnit = (rows) => [...groupBy(rows, 'unit')].sort((a, b) => b[1].length - a[1].length)[0]?.[0] || '';
 dash.calc('itemSum', {inputs: ['tx', 'info', 'opts'], title: '單品彙總', description: '所選商品在查詢期間的彙總與前年同日期比較。',
   fn: (tx, info, opts) => { const p = dash.params(), prod = itemOf(p, opts), {from, to} = range(info[0], p, 'it'), rows = tx.filter((r) => r.prod === prod), unit = mainUnit(rows);
-    const cur = rows.filter((r) => r.d >= from && r.d <= to), a = addY(from, -1), b = addY(to, -1), y = a >= info[0].from ? sums(rows.filter((r) => r.d >= a && r.d <= b), unit) : null, c = sums(cur, unit);
+    const cur = rows.filter((r) => r.d >= from && r.d <= to), a = addY(from, -1), b = addY(to, -1), y = a >= info[0].from && from <= info[0].to ? sums(rows.filter((r) => r.d >= a && r.d <= b), unit) : null, c = sums(cur, unit);
     const g = (k) => y && y[k] > 0 ? c[k] / y[k] - 1 : null;
     return [{prod, unit, ...c, custs: new Set(cur.map((r) => r.cust)).size, amt_r: g('amt'), q_r: g('q'), price_r: c.price ? g('price') : null, gp_r: g('gp'), gm_d: y && !bad(y.gm) && !bad(c.gm) ? c.gm - y.gm : null}]; }});
 dash.calc('itemMonth', {inputs: ['tx', 'info', 'opts'], title: '單品逐月', description: '所選商品逐月銷售額、平均單價與平均成本，單價與成本不含零元出貨。',
@@ -316,16 +321,16 @@ one('it-cust', 'itemCust', (el, d) => table(el, d, 'cust', (r) => [r.cust, F.int
 
 /* ---------- 03 業務業績 ---------- */
 /* 期間內與前年同日期的明細；前年早於資料起始日時為 null */
-const span2 = (rows, {from, to}, min) => { const a = addY(from, -1), b = addY(to, -1); return [rows.filter((r) => r.d >= from && r.d <= to), a >= min ? rows.filter((r) => r.d >= a && r.d <= b) : null]; };
+const span2 = (rows, {from, to}, info) => { const a = addY(from, -1), b = addY(to, -1); return [rows.filter((r) => r.d >= from && r.d <= to), a >= info.from && from <= info.to ? rows.filter((r) => r.d >= a && r.d <= b) : null]; };
 const versus = (cur, old) => { const m = measure(cur, 1), y = old && measure(old, 1);
   return {...m, amt_y: y ? y.amt : null, amt_d: y ? m.amt - y.amt : null, amt_r: y && y.amt > 0 ? m.amt / y.amt - 1 : null, gp_y: y ? y.gp : null, gp_r: y && y.gp > 0 ? m.gp / y.gp - 1 : null, gm_y: y ? y.gm : null,
     gm_d: y && !bad(m.gm) && !bad(y.gm) ? m.gm - y.gm : null, custs_d: y ? m.custs - y.custs : null}; };
 const versusBy = (cur, old, k) => { const a = groupBy(cur, k), b = groupBy(old || [], k), all_ = cur.reduce((s, r) => s + r.amt, 0);
   return [...new Set([...a.keys(), ...b.keys()])].map((name) => { const v = versus(a.get(name) || [], old && (b.get(name) || [])); return {name, ...v, share: all_ ? v.amt / all_ : null}; }).sort((x, y) => y.amt - x.amt); };
 /* 資料最新年度沒有交易的業務不列入排名，但仍計入合計 */
-dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const y = info[0].to.slice(0, 4), on = new Set(tx.filter((r) => r.d.startsWith(y)).map((r) => r.rep)), [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0].from); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep').filter((r) => on.has(r.name))]; }});
+dash.calc('reps', {inputs: ['tx', 'info'], fn: (tx, info) => { const y = info[0].to.slice(0, 4), on = new Set(tx.filter((r) => r.d.startsWith(y)).map((r) => r.rep)), [cur, old] = span2(tx, range(info[0], dash.params(), 'rp'), info[0]); return [{name: '合計', ...versus(cur, old), share: cur.length ? 1 : null}, ...versusBy(cur, old, 'rep').filter((r) => on.has(r.name))]; }});
 const repOf = (p, reps) => reps.some((r) => r.name === p.rp_rep) ? p.rp_rep : reps[1]?.name;
-dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0].from), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
+dash.calc('repOne', {inputs: ['tx', 'info', 'reps'], fn: (tx, info, reps) => { const p = dash.params(), rep = repOf(p, reps), rg = range(info[0], p, 'rp'), [cur, old] = span2(tx.filter((r) => r.rep === rep), rg, info[0]), m = groupBy(cur.map((r) => ({...r, m: r.d.slice(0, 7)})), 'm'), y = groupBy((old || []).map((r) => ({...r, m: addY(r.d, 1).slice(0, 7)})), 'm');
   return {rep, sum: versus(cur, old), cust: versusBy(cur, old, 'cust'), prod: versusBy(cur, old, 'prod'), month: buckets(rg.from, rg.to, 'm').map((k) => ({p: k, ...versus(m.get(k) || [], old && (y.get(k) || []))}))}; }});
 const repSet = (v) => dash.setParams({rp_rep: v});
 dates('rp-dates', ...live('rp'));
@@ -354,7 +359,7 @@ dash.calc('trend', {inputs: ['tx', 'info'], title: '時序列總覽', descriptio
     const back = (d) => g === 'w' ? addD(d, -364) : addY(d, -1), fwd = (d) => g === 'w' ? addD(d, 364) : addY(d, 1);
     const add = (m, k, r) => { const o = m.get(k) || z(); o.amt += r.amt; o.cost += r.cost; m.set(k, o); };
     for (const r of tx) { if (!ok(r)) continue; if (r.d >= from && r.d <= to) add(cur, bucket(r.d, g), r); const f = fwd(r.d); if (f >= from && f <= to) add(old, bucket(f, g), r); }
-    return buckets(from, to, g).map((k) => { const c = cur.get(k) || z(), first = k.length === 7 ? k + '-01' : k, has = back(first < from ? from : first) >= min, o = has ? old.get(k) || z() : null, gp = c.amt - c.cost, gpy = o ? o.amt - o.cost : null;
+    return buckets(from, to, g).map((k) => { const c = cur.get(k) || z(), first = k.length === 7 ? k + '-01' : k, has = from <= info[0].to && back(first < from ? from : first) >= min, o = has ? old.get(k) || z() : null, gp = c.amt - c.cost, gpy = o ? o.amt - o.cost : null;
       return {p: k, amt: c.amt, gp, gm: c.amt ? gp / c.amt : null, amt_y: o ? o.amt : null, gp_y: gpy, gm_y: o && o.amt ? gpy / o.amt : null, amt_d: o ? c.amt - o.amt : null, amt_r: o && o.amt > 0 ? c.amt / o.amt - 1 : null}; }); }});
 dates('tr-dates', ...live('tr'));
 listen('#tr-gran', 'change', (e) => dash.setParams({tr_gran: e.target.value}));

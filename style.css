@@ -64,6 +64,7 @@ body{margin:0}
 .presets{display:flex;flex-wrap:wrap;gap:4px}
 .presets button{font:inherit;font-size:13px;border:0;background:color-mix(in srgb,var(--cy) 14%,transparent);color:inherit;border-radius:99px;padding:5px 11px;cursor:pointer}
 .presets button[aria-pressed=true]{background:var(--btn);color:#fff;font-weight:700}
+.tell{flex-basis:100%;font-size:13px;color:var(--color-bad)}
 .pk{position:relative;display:inline-block;max-width:100%}
 .pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;width:min(330px,84vw);background:var(--cds-surface-popover,var(--color-panel));border:1px solid var(--color-border-line);border-radius:0;box-shadow:var(--cds-shadow-popover,0 8px 28px #0004);padding:10px}
 .pop input[type=search]{width:100%;margin-bottom:6px}
